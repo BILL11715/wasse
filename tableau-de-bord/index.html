@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Tableau de bord Wassè</title>
+<link rel="icon" href="../images/icone-192.png">
+<link rel="stylesheet" href="../tableau.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
+<script src="../tableau.js" defer></script>
+</head>
+<body>
+<header class="barre">
+  <div class="marque"><img src="../images/symbole.svg" alt="" width="32" height="32"><strong>Tableau de bord Wassè</strong></div>
+  <div class="actions">
+    <span id="maj" class="discret"></span>
+    <button id="actualiser" type="button">Actualiser</button>
+    <button id="oublier" type="button" class="secondaire">Changer la clé</button>
+  </div>
+</header>
+
+<main>
+  <section id="ecran-cle" class="carte cle" hidden>
+    <h1>Entrez la clé du tableau</h1>
+    <p>Elle n’est demandée qu’une fois sur cet appareil. Elle reste dans ce navigateur et ne part que vers le serveur de Wassè.</p>
+    <form id="formulaire-cle">
+      <input id="cle" type="password" autocomplete="current-password" placeholder="Clé du tableau" required minlength="32">
+      <button type="submit">Ouvrir le tableau</button>
+    </form>
+    <p id="erreur-cle" class="erreur" hidden></p>
+  </section>
+
+  <div id="tableau" hidden>
+    <section class="grille etat">
+      <div class="carte" id="carte-serveur">
+        <h2>Serveur</h2>
+        <p class="grand" id="etat-serveur">…</p>
+        <p class="discret" id="detail-serveur"></p>
+      </div>
+      <div class="carte">
+        <h2>Disponibilité</h2>
+        <p class="grand" id="dispo-30">…</p>
+        <p class="discret" id="dispo-detail"></p>
+        <div class="bande" id="bande-dispo" aria-label="Disponibilité des 7 derniers jours"></div>
+      </div>
+      <div class="carte">
+        <h2>Modèles et disque</h2>
+        <ul class="liste" id="modeles"></ul>
+      </div>
+    </section>
+
+    <section class="grille chiffres" id="chiffres"></section>
+
+    <section class="grille graphes">
+      <div class="carte large"><h2>Tours de traduction par jour</h2><canvas id="g-tours"></canvas></div>
+      <div class="carte"><h2>Temps moyen d’un tour (secondes)</h2><canvas id="g-temps"></canvas></div>
+      <div class="carte"><h2>Téléphones actifs par jour</h2><p class="discret">Seulement ceux qui ont accepté les statistiques.</p><canvas id="g-actifs"></canvas></div>
+      <div class="carte"><h2>Comptes créés par jour</h2><canvas id="g-comptes"></canvas></div>
+      <div class="carte"><h2>Notes « Juste » et « Faux »</h2><canvas id="g-notes"></canvas></div>
+    </section>
+
+    <section class="grille">
+      <div class="carte"><h2>Voix en fon</h2><ul class="liste" id="voix"></ul></div>
+      <div class="carte"><h2>Téléphones</h2><ul class="liste" id="plateformes"></ul></div>
+      <div class="carte">
+        <h2>Les stores et les outils</h2>
+        <ul class="liens">
+          <li><a href="https://play.google.com/console" target="_blank" rel="noopener">Google Play Console (installations, avis)</a></li>
+          <li><a href="https://appstoreconnect.apple.com/" target="_blank" rel="noopener">App Store Connect (installations, avis)</a></li>
+          <li><a href="https://expo.dev/accounts/bill11715/projects/wasse/builds" target="_blank" rel="noopener">Expo (versions de l’app)</a></li>
+          <li><a href="https://cloud.oracle.com/" target="_blank" rel="noopener">Oracle Cloud (machine du serveur)</a></li>
+          <li><a href="https://github.com/BILL11715/wasse/actions" target="_blank" rel="noopener">Robot de disponibilité (GitHub)</a></li>
+          <li><a href="../index.html">Site public de Wassè</a></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="carte">
+      <h2>Derniers plantages de l’app</h2>
+      <p class="discret">Envoyés seulement par les téléphones qui ont accepté les statistiques.</p>
+      <div class="defile"><table><thead><tr><th>Quand</th><th>Écran</th><th>Message</th><th>Téléphone</th></tr></thead><tbody id="plantages"></tbody></table></div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,32 @@
+# Le robot de disponibilité de Wassè : toutes les 15 minutes, il demande /sante au serveur et note le résultat dans
+# disponibilite.csv (lu par le tableau de bord). Gratuit pour un dépôt public.
+name: Disponibilité du serveur
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: disponibilite
+  cancel-in-progress: false
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérifier le serveur
+        run: python3 outils/verifier_serveur.py
+      - name: Enregistrer le résultat
+        run: |
+          git config user.name "robot-disponibilite"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add disponibilite.csv
+          git commit -q -m "Disponibilité du serveur" || exit 0
+          git pull -q --rebase
+          git push -q

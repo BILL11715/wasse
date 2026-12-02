@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="index">
+<title>Wassè : Crédits et licences</title>
+<link rel="icon" href="images/icone-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="haut"><a class="logo" href="index.html"><img src="images/logo-horizontal.svg" alt="Wassè"></a></header>
+<main class="page">
+<h1>Wassè : Crédits et licences</h1>
+<p>Wassè est construit avec le travail d’autres personnes. Merci à elles. Voici ce que l’app et son serveur utilisent, et sous quelle licence.</p>
+<h2>Voix du fon</h2>
+<p>MMS-TTS fon (facebook/mms-tts-fon), de Meta, licence CC BY-NC 4.0. Utilisé sur le serveur de Wassè, sans modification, pour un usage non commercial. <a href="https://huggingface.co/facebook/mms-tts-fon">https://huggingface.co/facebook/mms-tts-fon</a></p>
+<h2>Voix du français</h2>
+<p>Piper fr_FR-siwis-medium, une voix de femme apprise sur la base SIWIS (The SIWIS French Speech Synthesis Database), de J. Yamagishi, P.-E. Honnet, P. Garner et A. Lazaridis, université d’Édimbourg, licence CC BY 4.0 (<a href="https://creativecommons.org/licenses/by/4.0/">https://creativecommons.org/licenses/by/4.0/</a>). Elle part d’une voix anglaise apprise sur Hi-Fi TTS (OpenSLR), licence CC BY 4.0. Modifié par Wassè : le son est rééchantillonné à 16 kHz et ramené à -1 dBFS en crête, avec un court silence au début et à la fin. <a href="https://huggingface.co/rhasspy/piper-voices">https://huggingface.co/rhasspy/piper-voices</a></p>
+<p>Cette voix est fabriquée sur le serveur de Wassè par le moteur piper-tts (licence GPL-3.0, avec espeak-ng, licence GPL-3.0). Le moteur n’est pas dans l’app : il tourne seulement sur le serveur.</p>
+<h2>Traduction</h2>
+<p>NLLB-200 (version distillée 600M), de Meta, licence CC BY-NC 4.0. Modifié par Wassè : affiné pour le français et le fon, pour un usage non commercial. <a href="https://huggingface.co/facebook/nllb-200-distilled-600M">https://huggingface.co/facebook/nllb-200-distilled-600M</a></p>
+<p>Affiné notamment avec le corpus français-fon d’AI4D (Zenodo), licence CC BY 4.0, dont une partie vient du corpus FFR, licence CC BY-NC-SA 4.0.</p>
+<h2>Écoute du français</h2>
+<p>Whisper, d’OpenAI, licence MIT, utilisé avec faster-whisper, de SYSTRAN, et CTranslate2, du projet OpenNMT, tous deux sous licence MIT (avec la détection de la parole Silero VAD, licence MIT). <a href="https://github.com/SYSTRAN/faster-whisper">https://github.com/SYSTRAN/faster-whisper</a></p>
+<p>Liste de mots français : wordfreq, de Robyn Speer, code sous licence Apache 2.0, données sous licence CC BY-SA 4.0.</p>
+<h2>Écoute du fon</h2>
+<p>Modèle de Wassè, construit à partir d’Omnilingual ASR, de Meta, licence Apache 2.0.</p>
+<p>Affiné notamment avec JML-fon-speech-v1, de J’aime Ma Langue (MTDI, ASIN, IIDiA), licence CC BY-SA 4.0 (<a href="https://huggingface.co/datasets/JaimeMaLangue/JML-fon-speech-v1">https://huggingface.co/datasets/JaimeMaLangue/JML-fon-speech-v1</a>), et le Fongbe Speech Dataset de F. Laleye et coll. (Zenodo), licence CC BY 4.0.</p>
+<h2>Polices</h2>
+<p>Nunito (Vernon Adams et coll.) et Noto Sans (Google), licence SIL Open Font License 1.1.</p>
+<h2>Icônes</h2>
+<p>Lucide, licence ISC, © Lucide Contributors ; une partie des icônes vient de Feather, de Cole Bemis, licence MIT. <a href="https://lucide.dev">https://lucide.dev</a></p>
+<h2>Photos</h2>
+<p>Photos de Pexels, licence Pexels : Kold Shots, mk_photoz, Vurzie Kim, Iwaria, David Crypto, Lawrence Baganiah, Lagos Food Bank Initiative et Victor Chijioke. Les personnes photographiées ne recommandent pas Wassè.</p>
+<h2>Sons</h2>
+<p>Les petits sons de l’app (micro ouvert, micro fermé, pas compris, traduction prête) ont été créés pour Wassè, note par note. Aucun son n’est emprunté.</p>
+<h2>Logiciels</h2>
+<p>L’app est construite avec React Native (Meta, licence MIT) et Expo (licence MIT).</p>
+</main>
+<footer class="bas"><nav><a href="confidentialite.html">Confidentialité</a><a href="conditions.html">Conditions</a><a href="assistance.html">Aide et contact</a><a href="suppression-compte.html">Supprimer son compte</a><a href="credits.html">Crédits</a></nav><p>Wassè, l’app qui traduit le fon et le français à voix haute.</p></footer>
+</body>
+</html>
