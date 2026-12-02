@@ -194,7 +194,7 @@ function montrerChiffres(d) {
     { label: 'Faux', data: serie(d.notes, jours, 'jour', (n) => n.faux), backgroundColor: couleurs.rouge },
   ], { empile: true });
 
-  const voix = $('voix');
+  const voix = $('voix-resume');
   voix.replaceChildren();
   if (d.voix) {
     voix.append(
@@ -237,41 +237,338 @@ function montrerChiffres(d) {
   }
 }
 
-// --- Chargement --------------------------------------------------------------------------------------------
+// --- Appels au serveur (avec la clé, qui donne aussi les droits d'admin) -------------------------------
+
+class ErreurCle extends Error {}
+
+async function appel(chemin, { methode = 'GET', corps = null, brut = false } = {}) {
+  const entetes = { 'X-Cle-Tableau': lireCle() };
+  if (corps !== null) entetes['Content-Type'] = 'application/json';
+  const r = await fetch(`${SERVEUR}${chemin}`, { method: methode, headers: entetes, cache: 'no-store',
+    body: corps === null ? undefined : JSON.stringify(corps) });
+  if (r.status === 401 || r.status === 403) throw new ErreurCle('Clé refusée');
+  if (!r.ok) {
+    let detail = `réponse ${r.status}`;
+    try { detail = (await r.json()).detail || detail; } catch { /* rien */ }
+    throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail));
+  }
+  return brut ? r : r.json();
+}
+
+function annoncer(texte, ton = 'ok') {
+  const m = $('message');
+  m.textContent = texte;
+  m.className = `message ${ton}`;
+  m.hidden = false;
+  clearTimeout(annoncer.minuteur);
+  annoncer.minuteur = setTimeout(() => { m.hidden = true; }, 6000);
+}
+
+const quand = (iso) => {
+  if (!iso) return '–';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+};
+const jour = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR') : '–');
+
+function el(balise, attributs = {}, ...enfants) {
+  const e = document.createElement(balise);
+  for (const [k, v] of Object.entries(attributs)) {
+    if (k === 'classe') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const x of enfants.flat()) if (x !== null && x !== undefined && x !== false) e.append(x instanceof Node ? x : String(x));
+  return e;
+}
+const cellules = (...valeurs) => el('tr', {}, ...valeurs.map((v) => el('td', {}, v)));
+const vide = (colonnes, texte) => el('tr', {}, el('td', { colspan: colonnes, classe: 'discret' }, texte));
+
+const NOMS_ROLES = { admin: 'Administrateur', ambassadeur: 'Ambassadeur' };
+const NOMS_STATUTS = { entrainement: 'Entraînement', en_ecoute: 'En écoute', essai: 'À l’essai', desaccord: 'Désaccord',
+  a_trancher: 'À trancher', validee: 'Validée', variante: 'Variante', refusee: 'Refusée', retiree: 'Retirée',
+  remplacee: 'Remplacée' };
+const NOMS_ACTIONS = { voix_validee: 'Voix validée', voix_refusee: 'Voix refusée', voix_confirmee: 'Voix confirmée',
+  texte_corrige: 'Texte fon corrigé', role_donne: 'Rôle donné', role_retire: 'Rôle retiré', pause: 'Mise en pause',
+  reprise: 'Reprise', niveau: 'Niveau changé', code_cree: 'Code créé', decision_annulee: 'Décision annulée',
+  decision_auto: 'Décision automatique', cadeau_valide: 'Cadeau validé', cadeau_refuse: 'Cadeau refusé',
+  cadeau_envoye: 'Cadeau envoyé', cadeau_annule: 'Cadeau annulé', alerte_voix_admin_contestee: 'Voix de l’admin contestée' };
+
+// --- Utilisateurs ------------------------------------------------------------------------------------------
+
+let comptesCharges = [];
+
+function montrerComptes() {
+  const filtre = $('filtre-comptes').value.trim().toLowerCase();
+  const liste = comptesCharges.filter((c) => !filtre || `${c.pseudo} ${c.commune}`.toLowerCase().includes(filtre));
+  $('nb-comptes').textContent = `${comptesCharges.length}`;
+  const corps = $('comptes');
+  corps.replaceChildren();
+  if (!liste.length) corps.append(vide(9, filtre ? 'Aucun compte ne correspond.' : 'Aucun compte pour l’instant.'));
+  for (const c of liste) {
+    const role = c.role ? `${NOMS_ROLES[c.role] || c.role}${c.niveau ? ` (niv. ${c.niveau})` : ''}${c.en_pause ? ', en pause' : ''}` : '–';
+    const bouton = c.role ? '' : el('button', { type: 'button', classe: 'petit secondaire', onclick: () => {
+      location.hash = '#ambassadeurs';
+      $('pseudo-ambassadeur').value = c.pseudo;
+      $('pseudo-ambassadeur').focus();
+    } }, 'Nommer ambassadeur');
+    corps.append(cellules(c.pseudo, c.commune || '–', jour(c.cree_le), role, nombre(c.points), nombre(c.voix),
+      nombre(c.notes), nombre(c.telephones), bouton));
+  }
+}
+
+async function chargerUtilisateurs() {
+  comptesCharges = (await appel('/admin/comptes')).comptes;
+  montrerComptes();
+}
+
+// --- Voix ---------------------------------------------------------------------------------------------------
+
+let lecteur = null;
+
+async function ecouter(id, bouton) {
+  try {
+    bouton.disabled = true;
+    bouton.textContent = 'Chargement…';
+    const r = await appel(`/admin/voix/${encodeURIComponent(id)}/audio`, { brut: true });
+    const url = URL.createObjectURL(await r.blob());
+    if (lecteur) lecteur.pause();
+    lecteur = new Audio(url);
+    lecteur.addEventListener('ended', () => { bouton.textContent = '▶ Réécouter'; URL.revokeObjectURL(url); });
+    await lecteur.play();
+    bouton.textContent = '♪ Lecture…';
+  } catch (e) {
+    annoncer(`Écoute impossible : ${e.message}`, 'ko');
+    bouton.textContent = '▶ Écouter';
+  } finally {
+    bouton.disabled = false;
+  }
+}
+
+async function decider(id, decision) {
+  let motif = '';
+  if (decision === 'refuser') {
+    motif = prompt('Pourquoi refuser cette voix ? (facultatif, visible au journal)', '') ;
+    if (motif === null) return;
+  } else if (!confirm('Valider cette voix ? Elle pourra devenir la voix de cette phrase.')) {
+    return;
+  }
+  try {
+    const r = await appel(`/admin/voix/${encodeURIComponent(id)}/decision`, { methode: 'POST', corps: { decision, motif } });
+    annoncer(`Voix ${decision === 'valider' ? 'validée' : 'refusée'} (statut : ${NOMS_STATUTS[r.statut] || r.statut}).`);
+    await chargerVoix();
+  } catch (e) {
+    annoncer(`Décision impossible : ${e.message}`, 'ko');
+  }
+}
+
+async function chargerVoix() {
+  const statut = $('filtre-voix').value;
+  const d = await appel(`/admin/voix?limite=200${statut ? `&statut=${encodeURIComponent(statut)}` : ''}`);
+  const zone = $('liste-voix');
+  zone.replaceChildren();
+  if (!d.voix.length) zone.append(el('p', { classe: 'carte discret' }, 'Aucune voix dans cette liste.'));
+  for (const v of d.voix) {
+    const bouton = el('button', { type: 'button', classe: 'secondaire' }, '▶ Écouter');
+    bouton.addEventListener('click', () => void ecouter(v.id, bouton));
+    const decidable = !['validee', 'variante', 'refusee', 'retiree', 'remplacee'].includes(v.statut);
+    zone.append(el('article', { classe: 'carte voix' },
+      el('div', { classe: 'voix-tete' },
+        el('span', { classe: 'pastille' }, NOMS_STATUTS[v.statut] || v.statut),
+        el('span', { classe: 'discret' }, `${v.phrase_id || ''} · ${v.auteur || 'sans compte'} · ${quand(v.recue_le)}${v.duree_s ? ` · ${v.duree_s.toLocaleString('fr-FR')} s` : ''}`)),
+      el('p', { classe: 'phrase-fr' }, v.texte_fr || '–'),
+      el('p', { classe: 'phrase-fon' }, v.texte_fon ? `Fon entendu : ${v.texte_fon}` : 'Fon : pas encore écrit'),
+      el('div', { classe: 'boutons' }, bouton,
+        decidable ? el('button', { type: 'button', onclick: () => void decider(v.id, 'valider') }, '✓ Valider') : null,
+        decidable ? el('button', { type: 'button', classe: 'danger', onclick: () => void decider(v.id, 'refuser') }, '✕ Refuser') : null,
+        v.officielle ? el('span', { classe: 'pastille ok' }, 'Voix de la phrase') : null)));
+  }
+}
+
+// --- Ambassadeurs -------------------------------------------------------------------------------------------
+
+async function agirPersonne(pseudo, action, libelle) {
+  if (!confirm(`${libelle} pour ${pseudo} ?`)) return;
+  try {
+    await appel(`/admin/personnes/${encodeURIComponent(pseudo)}/${action}`, { methode: 'POST' });
+    annoncer(`${libelle} : fait pour ${pseudo}.`);
+    await chargerAmbassadeurs();
+  } catch (e) {
+    annoncer(`Impossible : ${e.message}`, 'ko');
+  }
+}
+
+async function chargerAmbassadeurs() {
+  const d = await appel('/admin/personnes');
+  const corps = $('personnes');
+  corps.replaceChildren();
+  if (!d.personnes.length) corps.append(vide(8, 'Personne n’a encore de rôle.'));
+  for (const p of d.personnes) {
+    const actions = p.role === 'admin' ? el('span', { classe: 'discret' }, 'Se gère sur le PC') : el('div', { classe: 'boutons' },
+      p.en_pause
+        ? el('button', { type: 'button', classe: 'petit', onclick: () => void agirPersonne(p.pseudo, 'reprise', 'Reprise') }, 'Reprendre')
+        : el('button', { type: 'button', classe: 'petit secondaire', onclick: () => void agirPersonne(p.pseudo, 'pause', 'Mise en pause') }, 'Pause'),
+      el('button', { type: 'button', classe: 'petit secondaire', onclick: () => void agirPersonne(p.pseudo, p.niveau === 2 ? 'niveau-1' : 'niveau-2', p.niveau === 2 ? 'Passage au niveau 1' : 'Passage au niveau 2') }, p.niveau === 2 ? 'Niveau 1' : 'Niveau 2'),
+      el('button', { type: 'button', classe: 'petit danger', onclick: () => void agirPersonne(p.pseudo, 'retirer', 'Retrait du rôle') }, 'Retirer'));
+    corps.append(cellules(p.pseudo, p.commune || '–', `${NOMS_ROLES[p.role] || p.role}${p.niveau ? ` (niv. ${p.niveau})` : ''}`,
+      p.en_pause ? 'En pause' : 'Actif', nombre(p.avis_donnes),
+      p.taux_accord === null || p.taux_accord === undefined ? '–' : `${Math.round(p.taux_accord * 100)} %`,
+      quand(p.derniere_activite), actions));
+  }
+}
+
+async function nommerAmbassadeur(e) {
+  e.preventDefault();
+  const pseudo = $('pseudo-ambassadeur').value.trim();
+  const niveau = Number($('niveau-ambassadeur').value);
+  try {
+    const r = await appel('/admin/ambassadeurs/inviter', { methode: 'POST', corps: { pseudo, niveau } });
+    const zone = $('code-ambassadeur');
+    zone.hidden = false;
+    zone.replaceChildren(el('span', {}, `Code pour ${pseudo} : `), el('strong', {}, r.code),
+      el('span', { classe: 'discret' }, ` (valable jusqu’au ${quand(r.expire_le)}). Envoyez-le-lui : il le tape dans l’app, Profil, appui long sur la version, « Activer mes droits ».`));
+    annoncer(`Code créé pour ${pseudo}.`);
+    await chargerAmbassadeurs();
+  } catch (err) {
+    annoncer(`Impossible de nommer ${pseudo} : ${err.message}`, 'ko');
+  }
+}
+
+// --- Cadeaux ------------------------------------------------------------------------------------------------
+
+async function agirCadeau(id, action) {
+  const questions = { refuser: 'Motif du refus (visible par la personne) :', envoyer: 'Référence de la recharge envoyée (facultatif) :' };
+  let texte = '';
+  if (questions[action]) {
+    texte = prompt(questions[action], '');
+    if (texte === null) return;
+  } else if (!confirm(`${action === 'valider' ? 'Valider' : 'Annuler'} cette demande ?`)) {
+    return;
+  }
+  try {
+    await appel(`/admin/cadeaux/${encodeURIComponent(id)}/${action}`, { methode: 'POST', corps: { texte } });
+    annoncer('Demande mise à jour.');
+    await chargerCadeaux();
+  } catch (e) {
+    annoncer(`Impossible : ${e.message}`, 'ko');
+  }
+}
+
+async function chargerCadeaux() {
+  const d = await appel('/admin/cadeaux');
+  $('cadeaux-ouverts').checked = !!d.reglages.ouverts;
+  $('budget').value = d.reglages.budget_mensuel ?? 0;
+  $('depense').textContent = `Dépensé ce mois : ${nombre(d.reglages.depense_du_mois)} F sur ${nombre(d.reglages.budget_mensuel)} F.`;
+  const zone = $('liste-cadeaux');
+  zone.replaceChildren();
+  if (!d.demandes.length) zone.append(el('p', { classe: 'carte discret' }, 'Aucune demande de cadeau.'));
+  const ETATS = { en_attente: 'En attente', validee: 'Validée', envoyee: 'Envoyée', refusee: 'Refusée', annulee: 'Annulée' };
+  for (const c of d.demandes) {
+    const boutons = [];
+    if (c.etat === 'en_attente') {
+      boutons.push(el('button', { type: 'button', onclick: () => void agirCadeau(c.id, 'valider') }, 'Valider'),
+        el('button', { type: 'button', classe: 'danger', onclick: () => void agirCadeau(c.id, 'refuser') }, 'Refuser'));
+    }
+    if (c.etat === 'validee') boutons.push(el('button', { type: 'button', onclick: () => void agirCadeau(c.id, 'envoyer') }, 'Marquer envoyé'));
+    if (['validee', 'en_attente'].includes(c.etat)) boutons.push(el('button', { type: 'button', classe: 'secondaire', onclick: () => void agirCadeau(c.id, 'annuler') }, 'Annuler'));
+    zone.append(el('article', { classe: 'carte voix' },
+      el('div', { classe: 'voix-tete' }, el('span', { classe: 'pastille' }, ETATS[c.etat] || c.etat),
+        el('span', { classe: 'discret' }, `${c.pseudo || '–'} · ${c.commune || ''} · demandé le ${quand(c.cree_le)}`)),
+      el('p', {}, `${c.sorte === 'forfait' ? 'Forfait' : 'Crédit'} de ${nombre(c.montant)} F · ${c.reseau || ''} ${c.numero || ''}`),
+      c.signaux && c.signaux.length ? el('p', { classe: 'erreur' }, `À vérifier : ${c.signaux.join(', ')}`) : null,
+      c.motif ? el('p', { classe: 'discret' }, `Motif : ${c.motif}`) : null,
+      el('div', { classe: 'boutons' }, boutons)));
+  }
+}
+
+async function enregistrerReglages(e) {
+  e.preventDefault();
+  try {
+    await appel('/admin/cadeaux/reglages', { methode: 'PATCH', corps: { ouverts: $('cadeaux-ouverts').checked, budget_mensuel: Number($('budget').value || 0) } });
+    annoncer('Réglages des cadeaux enregistrés.');
+    await chargerCadeaux();
+  } catch (err) {
+    annoncer(`Impossible : ${err.message}`, 'ko');
+  }
+}
+
+// --- Journal ------------------------------------------------------------------------------------------------
+
+async function annulerLigne(id) {
+  if (!confirm('Annuler cette décision ? Les choses reviendront comme avant.')) return;
+  try {
+    await appel(`/admin/journal/${id}/annuler`, { methode: 'POST' });
+    annoncer('Décision annulée.');
+    await chargerJournal();
+  } catch (e) {
+    annoncer(`Impossible : ${e.message}`, 'ko');
+  }
+}
+
+async function chargerJournal() {
+  const d = await appel('/admin/journal?limite=200');
+  const corps = $('journal');
+  corps.replaceChildren();
+  if (!d.lignes.length) corps.append(vide(5, 'Le journal est vide.'));
+  for (const l of d.lignes) {
+    const detail = l.details?.phrase_id ? `Phrase ${l.details.phrase_id}` : (l.details?.pseudo || '');
+    corps.append(cellules(quand(l.quand), l.acteur || '–', `${NOMS_ACTIONS[l.action] || l.action}${l.annulee ? ' (annulée)' : ''}`,
+      detail, l.annulable && !l.annulee ? el('button', { type: 'button', classe: 'petit secondaire', onclick: () => void annulerLigne(l.id) }, 'Annuler') : ''));
+  }
+}
+
+// --- Navigation et chargement -------------------------------------------------------------------------------
+
+const PAGES = { vue: chargerVue, utilisateurs: chargerUtilisateurs, voix: chargerVoix, ambassadeurs: chargerAmbassadeurs,
+  cadeaux: chargerCadeaux, journal: chargerJournal };
+
+function pageCourante() {
+  const p = location.hash.replace('#', '');
+  return PAGES[p] ? p : 'vue';
+}
 
 function demanderCle(message) {
-  $('tableau').hidden = true;
+  $('appli').hidden = true;
   $('ecran-cle').hidden = false;
   $('erreur-cle').hidden = !message;
   $('erreur-cle').textContent = message || '';
   $('cle').focus();
 }
 
+async function chargerVue() {
+  void disponibilite();
+  try {
+    const d = await appel('/tableau-de-bord/donnees');
+    montrerServeur(d);
+    montrerChiffres(d);
+  } catch (erreur) {
+    if (erreur instanceof ErreurCle) throw erreur;
+    $('etat-serveur').innerHTML = '<span class="pastille ko">Injoignable</span>';
+    $('detail-serveur').textContent = 'Le serveur ne répond pas. Les chiffres reviendront quand il répondra.';
+    throw erreur;
+  }
+}
+
 async function charger() {
-  const cle = lireCle();
-  if (!cle) {
+  if (!lireCle()) {
     demanderCle();
     return;
   }
   $('ecran-cle').hidden = true;
-  $('tableau').hidden = false;
+  $('appli').hidden = false;
+  const page = pageCourante();
+  for (const s of document.querySelectorAll('.page')) s.hidden = s.dataset.page !== page;
+  for (const a of document.querySelectorAll('.menu a')) a.classList.toggle('actif', a.dataset.page === page);
   $('maj').textContent = 'Chargement…';
-  void disponibilite();
   try {
-    const reponse = await fetch(`${SERVEUR}/tableau-de-bord/donnees`, { headers: { 'X-Cle-Tableau': cle }, cache: 'no-store' });
-    if (reponse.status === 401) {
+    await PAGES[page]();
+    $('maj').textContent = `Mis à jour à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+  } catch (erreur) {
+    if (erreur instanceof ErreurCle) {
       oublierCle();
       demanderCle('Cette clé n’est pas la bonne.');
       return;
     }
-    if (!reponse.ok) throw new Error(`réponse ${reponse.status}`);
-    const d = await reponse.json();
-    montrerServeur(d);
-    montrerChiffres(d);
-    $('maj').textContent = `Mis à jour à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
-  } catch (erreur) {
-    $('etat-serveur').innerHTML = '<span class="pastille ko">Injoignable</span>';
-    $('detail-serveur').textContent = 'Le serveur ne répond pas. Les chiffres reviendront quand il répondra.';
     $('maj').textContent = `Échec du chargement (${erreur.message})`;
   }
 }
@@ -288,6 +585,11 @@ document.addEventListener('DOMContentLoaded', () => {
     oublierCle();
     demanderCle();
   });
+  $('filtre-comptes').addEventListener('input', montrerComptes);
+  $('filtre-voix').addEventListener('change', () => void charger());
+  $('formulaire-ambassadeur').addEventListener('submit', (e) => void nommerAmbassadeur(e));
+  $('formulaire-reglages').addEventListener('submit', (e) => void enregistrerReglages(e));
+  window.addEventListener('hashchange', () => void charger());
   void charger();
-  setInterval(() => { if (lireCle() && !document.hidden) void charger(); }, 5 * 60 * 1000);
+  setInterval(() => { if (lireCle() && !document.hidden && pageCourante() === 'vue') void charger(); }, 5 * 60 * 1000);
 });

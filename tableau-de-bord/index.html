@@ -21,68 +21,144 @@
   </div>
 </header>
 
-<main>
-  <section id="ecran-cle" class="carte cle" hidden>
-    <h1>Entrez la clé du tableau</h1>
-    <p>Elle n’est demandée qu’une fois sur cet appareil. Elle reste dans ce navigateur et ne part que vers le serveur de Wassè.</p>
-    <form id="formulaire-cle">
-      <input id="cle" type="password" autocomplete="current-password" placeholder="Clé du tableau" required minlength="32">
-      <button type="submit">Ouvrir le tableau</button>
-    </form>
-    <p id="erreur-cle" class="erreur" hidden></p>
-  </section>
+<section id="ecran-cle" class="carte cle" hidden>
+  <h1>Entrez la clé du tableau</h1>
+  <p>Elle n’est demandée qu’une fois sur cet appareil. Elle reste dans ce navigateur et ne part que vers le serveur de Wassè. Elle donne les droits d’administrateur : ne la donnez à personne.</p>
+  <form id="formulaire-cle">
+    <input id="cle" type="password" autocomplete="current-password" placeholder="Clé du tableau" required minlength="32">
+    <button type="submit">Ouvrir le tableau</button>
+  </form>
+  <p id="erreur-cle" class="erreur" hidden></p>
+</section>
 
-  <div id="tableau" hidden>
-    <section class="grille etat">
-      <div class="carte" id="carte-serveur">
-        <h2>Serveur</h2>
-        <p class="grand" id="etat-serveur">…</p>
-        <p class="discret" id="detail-serveur"></p>
+<div id="appli" class="appli" hidden>
+  <nav class="menu" aria-label="Menu du tableau">
+    <a href="#vue" data-page="vue">Vue d’ensemble</a>
+    <a href="#utilisateurs" data-page="utilisateurs">Utilisateurs</a>
+    <a href="#voix" data-page="voix">Voix à écouter</a>
+    <a href="#ambassadeurs" data-page="ambassadeurs">Ambassadeurs</a>
+    <a href="#cadeaux" data-page="cadeaux">Cadeaux</a>
+    <a href="#journal" data-page="journal">Journal</a>
+  </nav>
+
+  <main>
+    <div id="message" class="message" hidden></div>
+
+    <!-- Vue d'ensemble -->
+    <section class="page" data-page="vue">
+      <div class="grille etat">
+        <div class="carte">
+          <h2>Serveur</h2>
+          <p class="grand" id="etat-serveur">…</p>
+          <p class="discret" id="detail-serveur"></p>
+        </div>
+        <div class="carte">
+          <h2>Disponibilité</h2>
+          <p class="grand" id="dispo-30">…</p>
+          <p class="discret" id="dispo-detail"></p>
+          <div class="bande" id="bande-dispo" aria-label="Disponibilité des 7 derniers jours"></div>
+        </div>
+        <div class="carte">
+          <h2>Modèles et disque</h2>
+          <ul class="liste" id="modeles"></ul>
+        </div>
+      </div>
+      <div class="grille chiffres" id="chiffres"></div>
+      <div class="grille graphes">
+        <div class="carte large"><h2>Tours de traduction par jour</h2><canvas id="g-tours"></canvas></div>
+        <div class="carte"><h2>Temps moyen d’un tour (secondes)</h2><canvas id="g-temps"></canvas></div>
+        <div class="carte"><h2>Téléphones actifs par jour</h2><p class="discret">Seulement ceux qui ont accepté les statistiques.</p><canvas id="g-actifs"></canvas></div>
+        <div class="carte"><h2>Comptes créés par jour</h2><canvas id="g-comptes"></canvas></div>
+        <div class="carte"><h2>Notes « Juste » et « Faux »</h2><canvas id="g-notes"></canvas></div>
+      </div>
+      <div class="grille">
+        <div class="carte"><h2>Voix en fon</h2><ul class="liste" id="voix-resume"></ul></div>
+        <div class="carte"><h2>Téléphones</h2><ul class="liste" id="plateformes"></ul></div>
+        <div class="carte">
+          <h2>Les stores et les outils</h2>
+          <ul class="liens">
+            <li><a href="https://play.google.com/console" target="_blank" rel="noopener">Google Play Console (installations, avis)</a></li>
+            <li><a href="https://appstoreconnect.apple.com/" target="_blank" rel="noopener">App Store Connect (installations, avis)</a></li>
+            <li><a href="https://expo.dev/accounts/bill11715/projects/wasse/builds" target="_blank" rel="noopener">Expo (versions de l’app)</a></li>
+            <li><a href="https://cloud.oracle.com/" target="_blank" rel="noopener">Oracle Cloud (machine du serveur)</a></li>
+            <li><a href="https://github.com/BILL11715/wasse/actions" target="_blank" rel="noopener">Robot de disponibilité (GitHub)</a></li>
+            <li><a href="../index.html">Site public de Wassè</a></li>
+          </ul>
+        </div>
       </div>
       <div class="carte">
-        <h2>Disponibilité</h2>
-        <p class="grand" id="dispo-30">…</p>
-        <p class="discret" id="dispo-detail"></p>
-        <div class="bande" id="bande-dispo" aria-label="Disponibilité des 7 derniers jours"></div>
+        <h2>Derniers plantages de l’app</h2>
+        <p class="discret">Envoyés seulement par les téléphones qui ont accepté les statistiques.</p>
+        <div class="defile"><table><thead><tr><th>Quand</th><th>Écran</th><th>Message</th><th>Téléphone</th></tr></thead><tbody id="plantages"></tbody></table></div>
       </div>
+    </section>
+
+    <!-- Utilisateurs -->
+    <section class="page" data-page="utilisateurs" hidden>
+      <div class="entete-page">
+        <h1>Utilisateurs <span class="compteur" id="nb-comptes"></span></h1>
+        <input id="filtre-comptes" type="search" placeholder="Chercher un pseudo ou une commune">
+      </div>
+      <p class="discret">Les personnes qui ont créé un compte. Celles qui traduisent sans compte n’apparaissent pas ici (voir « Installations suivies » dans la vue d’ensemble). Le numéro de téléphone n’est jamais affiché ici.</p>
+      <div class="carte defile"><table><thead><tr><th>Pseudo</th><th>Commune</th><th>Inscrit le</th><th>Rôle</th><th>Points</th><th>Voix</th><th>Notes</th><th>Tél.</th><th></th></tr></thead><tbody id="comptes"></tbody></table></div>
+    </section>
+
+    <!-- Voix -->
+    <section class="page" data-page="voix" hidden>
+      <div class="entete-page">
+        <h1>Voix prêtées</h1>
+        <select id="filtre-voix" aria-label="Quelles voix montrer">
+          <option value="entrainement,en_ecoute,essai,desaccord,a_trancher">À écouter et à trancher</option>
+          <option value="validee,variante">Validées</option>
+          <option value="refusee">Refusées</option>
+          <option value="">Toutes</option>
+        </select>
+      </div>
+      <p class="discret">Écoutez chaque voix, vérifiez que le fon correspond à la phrase, puis validez ou refusez. Chaque décision est notée au journal et peut être annulée.</p>
+      <div id="liste-voix" class="liste-cartes"></div>
+    </section>
+
+    <!-- Ambassadeurs -->
+    <section class="page" data-page="ambassadeurs" hidden>
+      <h1>Ambassadeurs et rôles</h1>
       <div class="carte">
-        <h2>Modèles et disque</h2>
-        <ul class="liste" id="modeles"></ul>
+        <h2>Nommer un ambassadeur</h2>
+        <p class="discret">La personne doit avoir créé un compte dans Wassè. Vous obtenez un code : envoyez-le-lui, elle le tape dans l’app (appui long sur le numéro de version, en bas de Profil, puis « Activer mes droits »).</p>
+        <form id="formulaire-ambassadeur" class="ligne-form">
+          <input id="pseudo-ambassadeur" placeholder="Pseudo exact" required maxlength="60">
+          <select id="niveau-ambassadeur" aria-label="Niveau">
+            <option value="1">Niveau 1 (écoute)</option>
+            <option value="2">Niveau 2 (écoute et tranche)</option>
+          </select>
+          <button type="submit">Créer le code</button>
+        </form>
+        <p id="code-ambassadeur" class="code" hidden></p>
       </div>
+      <div class="carte defile"><table><thead><tr><th>Pseudo</th><th>Commune</th><th>Rôle</th><th>État</th><th>Avis</th><th>Accord</th><th>Dernière activité</th><th>Actions</th></tr></thead><tbody id="personnes"></tbody></table></div>
     </section>
 
-    <section class="grille chiffres" id="chiffres"></section>
-
-    <section class="grille graphes">
-      <div class="carte large"><h2>Tours de traduction par jour</h2><canvas id="g-tours"></canvas></div>
-      <div class="carte"><h2>Temps moyen d’un tour (secondes)</h2><canvas id="g-temps"></canvas></div>
-      <div class="carte"><h2>Téléphones actifs par jour</h2><p class="discret">Seulement ceux qui ont accepté les statistiques.</p><canvas id="g-actifs"></canvas></div>
-      <div class="carte"><h2>Comptes créés par jour</h2><canvas id="g-comptes"></canvas></div>
-      <div class="carte"><h2>Notes « Juste » et « Faux »</h2><canvas id="g-notes"></canvas></div>
-    </section>
-
-    <section class="grille">
-      <div class="carte"><h2>Voix en fon</h2><ul class="liste" id="voix"></ul></div>
-      <div class="carte"><h2>Téléphones</h2><ul class="liste" id="plateformes"></ul></div>
+    <!-- Cadeaux -->
+    <section class="page" data-page="cadeaux" hidden>
+      <h1>Cadeaux</h1>
       <div class="carte">
-        <h2>Les stores et les outils</h2>
-        <ul class="liens">
-          <li><a href="https://play.google.com/console" target="_blank" rel="noopener">Google Play Console (installations, avis)</a></li>
-          <li><a href="https://appstoreconnect.apple.com/" target="_blank" rel="noopener">App Store Connect (installations, avis)</a></li>
-          <li><a href="https://expo.dev/accounts/bill11715/projects/wasse/builds" target="_blank" rel="noopener">Expo (versions de l’app)</a></li>
-          <li><a href="https://cloud.oracle.com/" target="_blank" rel="noopener">Oracle Cloud (machine du serveur)</a></li>
-          <li><a href="https://github.com/BILL11715/wasse/actions" target="_blank" rel="noopener">Robot de disponibilité (GitHub)</a></li>
-          <li><a href="../index.html">Site public de Wassè</a></li>
-        </ul>
+        <h2>Réglages</h2>
+        <form id="formulaire-reglages" class="ligne-form">
+          <label class="case"><input id="cadeaux-ouverts" type="checkbox"> Cadeaux ouverts</label>
+          <label>Budget du mois (F) <input id="budget" type="number" min="0" step="100"></label>
+          <button type="submit">Enregistrer</button>
+        </form>
+        <p class="discret" id="depense"></p>
       </div>
+      <div id="liste-cadeaux" class="liste-cartes"></div>
     </section>
 
-    <section class="carte">
-      <h2>Derniers plantages de l’app</h2>
-      <p class="discret">Envoyés seulement par les téléphones qui ont accepté les statistiques.</p>
-      <div class="defile"><table><thead><tr><th>Quand</th><th>Écran</th><th>Message</th><th>Téléphone</th></tr></thead><tbody id="plantages"></tbody></table></div>
+    <!-- Journal -->
+    <section class="page" data-page="journal" hidden>
+      <h1>Journal des décisions</h1>
+      <p class="discret">Toutes les décisions sur les voix, les rôles et les cadeaux. « Annuler » remet les choses comme avant.</p>
+      <div class="carte defile"><table><thead><tr><th>Quand</th><th>Qui</th><th>Action</th><th>Détail</th><th></th></tr></thead><tbody id="journal"></tbody></table></div>
     </section>
-  </div>
-</main>
+  </main>
+</div>
 </body>
 </html>
