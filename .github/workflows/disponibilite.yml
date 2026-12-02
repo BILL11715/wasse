@@ -1,5 +1,6 @@
 # Le robot de disponibilité de Wassè : toutes les 15 minutes, il demande /sante au serveur et note le résultat dans
-# disponibilite.csv (lu par le tableau de bord). Gratuit pour un dépôt public.
+# disponibilite.csv (lu par le tableau de bord). Gratuit pour un dépôt public. GitHub peut décaler ses passages
+# de quelques minutes quand il est chargé.
 name: Disponibilité du serveur
 
 on:
