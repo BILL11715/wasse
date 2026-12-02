@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 :root {
   --lagune: #0F6E6E; --lagune-fonce: #0A4F4F; --lagune-clair: #E3F1F0; --ocre: #E39B36; --creme: #FAF6EE;
   --encre: #1D2A33; --gris: #5B6770; --ligne: #E4DCCB; --blanc: #FFFFFF; --vert: #2F7A47; --rouge: #A63A2B;
