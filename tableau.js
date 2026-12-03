@@ -250,7 +250,9 @@ async function appel(chemin, { methode = 'GET', corps = null, brut = false } = {
   if (!r.ok) {
     let detail = `réponse ${r.status}`;
     try { detail = (await r.json()).detail || detail; } catch { /* rien */ }
-    throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail));
+    const erreur = new Error(typeof detail === 'string' ? detail : JSON.stringify(detail));
+    erreur.statut = r.status;
+    throw erreur;
   }
   return brut ? r : r.json();
 }
@@ -517,10 +519,191 @@ async function chargerJournal() {
   }
 }
 
+// --- Messages (notifications) -------------------------------------------------------------------------------
+
+const MOMENTS = { parti_sans_rien: 'Parti sans rien faire (3 h après)', absent_2: 'Absent depuis 2 jours',
+  absent_5: 'Absent depuis 5 jours', absent_10: 'Absent depuis 10 jours', serie: 'Série en danger (20 h)',
+  niveau: 'Près du niveau suivant', defi: 'Rappel du défi du jour' };
+
+function filtreMessage() {
+  const absents = $('msg-absents').value;
+  return { groupe: $('msg-groupe').value, commune: $('msg-commune').value.trim() || null,
+    absents_depuis_jours: absents ? Number(absents) : null, plateforme: $('msg-plateforme').value || null };
+}
+
+async function mettreAJourVises() {
+  try {
+    const r = await appel('/admin/notifications/apercu', { methode: 'POST', corps: { filtre: filtreMessage() } });
+    $('msg-vises').textContent = nombre(r.visees);
+    $('msg-vises').dataset.n = r.visees;
+  } catch (err) {
+    $('msg-vises').textContent = '?';
+  }
+}
+function mettreAJourVisesBientot() {
+  clearTimeout(mettreAJourVisesBientot.minuteur);
+  mettreAJourVisesBientot.minuteur = setTimeout(() => void mettreAJourVises(), 300);
+}
+
+function mettreAJourApercu() {
+  const titre = $('msg-titre').value;
+  const texte = $('msg-texte').value;
+  $('apercu-titre').textContent = titre || 'Titre';
+  $('apercu-texte').textContent = texte || 'Texte du message';
+  $('msg-compte-titre').textContent = `${titre.length}/60`;
+  $('msg-compte-texte').textContent = `${texte.length}/180`;
+}
+
+function heureBenin() {
+  const h = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Porto-Novo' });
+  $('heure-benin').textContent = `Il est ${h} au Bénin.`;
+}
+
+async function envoyerMessage(e) {
+  e.preventDefault();
+  const titre = $('msg-titre').value.trim();
+  const texte = $('msg-texte').value.trim();
+  if (`${titre}${texte}`.includes('—')) {
+    annoncer('Pas de tiret « — » dans les messages.', 'ko');
+    return;
+  }
+  await mettreAJourVises();
+  const n = Number($('msg-vises').dataset.n || 0);
+  if (n === 0) {
+    annoncer('Personne ne recevrait ce message avec ces choix.', 'ko');
+    return;
+  }
+  if (!confirm(`Envoyer « ${titre} » à ${nombre(n)} téléphone${n > 1 ? 's' : ''} ?`)) return;
+  const bouton = document.querySelector('#formulaire-message button[type=submit]');
+  bouton.disabled = true; // un seul envoi à la fois (le serveur ne renvoie de toute façon pas deux fois)
+  try {
+    await appel('/admin/notifications/envoyer', { methode: 'POST',
+      corps: { filtre: filtreMessage(), titre, texte, ecran: $('msg-ecran').value } });
+    annoncer(`Message parti vers ${nombre(n)} téléphone${n > 1 ? 's' : ''}.`);
+    $('msg-titre').value = '';
+    $('msg-texte').value = '';
+    mettreAJourApercu();
+    setTimeout(() => void chargerMessages(), 3000);
+  } catch (err) {
+    annoncer(`Envoi impossible : ${err.message}`, 'ko');
+  } finally {
+    bouton.disabled = false;
+  }
+}
+
+async function basculerPhrase(p) {
+  try {
+    await appel(`/admin/notifications/phrases/${encodeURIComponent(p.id)}`, { methode: 'PATCH',
+      corps: { active: !p.active } });
+    await chargerMessages();
+  } catch (err) {
+    annoncer(`Impossible : ${err.message}`, 'ko');
+  }
+}
+
+async function modifierPhrase(p) {
+  const titre = prompt('Titre :', p.titre);
+  if (titre === null) return;
+  const texte = prompt('Texte :', p.texte);
+  if (texte === null) return;
+  try {
+    await appel(`/admin/notifications/phrases/${encodeURIComponent(p.id)}`, { methode: 'PATCH',
+      corps: { titre: titre.trim(), texte: texte.trim() } });
+    annoncer('Phrase modifiée.');
+    await chargerMessages();
+  } catch (err) {
+    annoncer(`Impossible : ${err.message}`, 'ko');
+  }
+}
+
+async function ajouterPhrase(e) {
+  e.preventDefault();
+  try {
+    await appel('/admin/notifications/phrases', { methode: 'POST', corps: { categorie: $('phrase-categorie').value,
+      titre: $('phrase-titre').value.trim(), texte: $('phrase-texte').value.trim() } });
+    $('phrase-titre').value = '';
+    $('phrase-texte').value = '';
+    annoncer('Phrase ajoutée. Les téléphones la recevront à leur prochaine ouverture.');
+    await chargerMessages();
+  } catch (err) {
+    annoncer(`Impossible d’ajouter : ${err.message}`, 'ko');
+  }
+}
+
+async function chargerMessages() {
+  heureBenin();
+  mettreAJourApercu();
+  if (!$('phrase-categorie').options.length) {
+    for (const [cle, nom] of Object.entries(MOMENTS)) $('phrase-categorie').append(el('option', { value: cle }, nom));
+  }
+  const [campagnes, phrases] = await Promise.all([appel('/admin/notifications/campagnes'),
+    appel('/admin/notifications/phrases'), mettreAJourVises()]);
+  const lignes = campagnes.campagnes.map((c) => cellules(quand(c.cree_le),
+    el('span', {}, el('strong', {}, c.titre), el('br'), el('span', { classe: 'discret' }, c.texte)),
+    nombre(c.visees), c.etat === 'terminee' ? `${nombre(c.envoyees)}${c.erreurs ? ` (${c.erreurs} en échec)` : ''}` : 'en cours…',
+    nombre(c.ouvertes), c.envoyees ? `${Math.round((100 * c.ouvertes) / c.envoyees)} %` : '–'));
+  $('campagnes').replaceChildren(...(lignes.length ? lignes : [vide(6, 'Aucun message envoyé pour l’instant.')]));
+  const tri = [...phrases.phrases].sort((a, b) => Object.keys(MOMENTS).indexOf(a.categorie)
+    - Object.keys(MOMENTS).indexOf(b.categorie));
+  $('phrases-messages').replaceChildren(...tri.map((p) => {
+    const ligne = cellules(MOMENTS[p.categorie] || p.categorie, p.titre, p.texte, nombre(p.ouvertures),
+      el('div', { classe: 'boutons' },
+        el('button', { type: 'button', classe: 'petit secondaire', onclick: () => void modifierPhrase(p) }, 'Modifier'),
+        el('button', { type: 'button', classe: p.active ? 'petit danger' : 'petit',
+          onclick: () => void basculerPhrase(p) }, p.active ? 'Désactiver' : 'Réactiver')));
+    if (!p.active) ligne.classList.add('inactive');
+    return ligne;
+  }));
+}
+
+// --- Données (exports pour réentraîner le traducteur) ---------------------------------------------------------
+
+// Un serveur d'avant les exports (pas encore mis à jour) répond 404 : un message clair plutôt que « Not Found ».
+const SERVEUR_A_METTRE_A_JOUR = 'Mettez le serveur à jour pour télécharger les données.';
+
+async function chargerDonnees() {
+  let r;
+  try {
+    r = await appel('/admin/export/resume');
+  } catch (err) {
+    if (err.statut !== 404) throw err;
+    $('donnees-notes').textContent = '–';
+    $('donnees-justes').textContent = SERVEUR_A_METTRE_A_JOUR;
+    $('donnees-voix').textContent = '–';
+    annoncer(SERVEUR_A_METTRE_A_JOUR, 'ko');
+    return;
+  }
+  $('donnees-notes').textContent = `${nombre(r.notes)} lignes`;
+  $('donnees-justes').textContent = `dont ${nombre(r.notes_justes)} « Juste »`;
+  $('donnees-voix').textContent = `${nombre(r.voix)} lignes`;
+}
+
+async function telecharger(chemin, nom, bouton) {
+  bouton.disabled = true;
+  try {
+    const reponse = await appel(chemin, { brut: true });
+    const lien = el('a', { href: URL.createObjectURL(await reponse.blob()), download: nom });
+    document.body.append(lien);
+    lien.click();
+    lien.remove();
+    setTimeout(() => URL.revokeObjectURL(lien.href), 60 * 1000);
+    annoncer(`${nom} téléchargé.`);
+  } catch (err) {
+    if (err instanceof ErreurCle) {
+      oublierCle();
+      demanderCle('Cette clé n’est pas la bonne.');
+      return;
+    }
+    annoncer(err.statut === 404 ? SERVEUR_A_METTRE_A_JOUR : `Téléchargement impossible : ${err.message}`, 'ko');
+  } finally {
+    bouton.disabled = false;
+  }
+}
+
 // --- Navigation et chargement -------------------------------------------------------------------------------
 
 const PAGES = { vue: chargerVue, utilisateurs: chargerUtilisateurs, voix: chargerVoix, ambassadeurs: chargerAmbassadeurs,
-  cadeaux: chargerCadeaux, journal: chargerJournal };
+  messages: chargerMessages, cadeaux: chargerCadeaux, donnees: chargerDonnees, journal: chargerJournal };
 
 function pageCourante() {
   const p = location.hash.replace('#', '');
@@ -589,6 +772,16 @@ document.addEventListener('DOMContentLoaded', () => {
   $('filtre-voix').addEventListener('change', () => void charger());
   $('formulaire-ambassadeur').addEventListener('submit', (e) => void nommerAmbassadeur(e));
   $('formulaire-reglages').addEventListener('submit', (e) => void enregistrerReglages(e));
+  $('formulaire-message').addEventListener('submit', (e) => void envoyerMessage(e));
+  $('formulaire-phrase').addEventListener('submit', (e) => void ajouterPhrase(e));
+  $('telecharger-notes').addEventListener('click', (e) => void telecharger('/admin/export/notes.csv',
+    `wasse-notes-${new Date().toISOString().slice(0, 10)}.csv`, e.currentTarget));
+  $('telecharger-voix').addEventListener('click', (e) => void telecharger('/admin/export/voix.csv',
+    `wasse-voix-${new Date().toISOString().slice(0, 10)}.csv`, e.currentTarget));
+  for (const id of ['msg-groupe', 'msg-commune', 'msg-absents', 'msg-plateforme']) {
+    $(id).addEventListener('input', mettreAJourVisesBientot);
+  }
+  for (const id of ['msg-titre', 'msg-texte']) $(id).addEventListener('input', mettreAJourApercu);
   window.addEventListener('hashchange', () => void charger());
   void charger();
   setInterval(() => { if (lireCle() && !document.hidden && pageCourante() === 'vue') void charger(); }, 5 * 60 * 1000);

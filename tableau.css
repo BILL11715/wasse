@@ -79,6 +79,19 @@ button.petit { min-height: 32px; padding: 4px 12px; font-size: 13px; }
 .case { display: flex; gap: 6px; align-items: center; font-weight: 600; }
 .code { background: var(--ocre-clair, #FDF1DC); padding: 12px; border-radius: 12px; }
 .code strong { font-size: 22px; letter-spacing: 2px; }
+.pile-form { display: grid; gap: 12px; }
+.pile-form label { display: grid; gap: 4px; font-weight: 600; }
+.pile-form input, .pile-form textarea, .pile-form select, .ligne-form label select, .ligne-form label input {
+  font: inherit; padding: 8px 12px; border: 1px solid var(--ligne); border-radius: 12px; min-height: 40px;
+  background: var(--blanc); }
+.ligne-form label { display: grid; gap: 4px; font-weight: 600; }
+.ligne-form .large { flex: 1 1 260px; }
+.vises { margin: 0; color: var(--lagune-fonce); }
+.apercu { display: flex; gap: 10px; align-items: flex-start; max-width: 420px; padding: 12px; border-radius: 16px;
+  background: var(--lagune-clair); }
+.apercu img { border-radius: 8px; }
+.apercu div { display: grid; gap: 2px; }
+.inactive { opacity: 0.5; }
 @media (max-width: 760px) {
   .appli { grid-template-columns: 1fr; }
   .menu { flex-direction: row; overflow-x: auto; height: auto; position: sticky; top: 0; z-index: 1;

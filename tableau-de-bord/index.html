@@ -7,9 +7,9 @@
 <meta name="referrer" content="no-referrer">
 <title>Tableau de bord Wassè</title>
 <link rel="icon" href="../images/icone-192.png">
-<link rel="stylesheet" href="../tableau.css?v=2">
+<link rel="stylesheet" href="../tableau.css?v=4">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
-<script src="../tableau.js?v=2" defer></script>
+<script src="../tableau.js?v=5" defer></script>
 </head>
 <body>
 <header class="barre">
@@ -37,7 +37,9 @@
     <a href="#utilisateurs" data-page="utilisateurs">Utilisateurs</a>
     <a href="#voix" data-page="voix">Voix à écouter</a>
     <a href="#ambassadeurs" data-page="ambassadeurs">Ambassadeurs</a>
+    <a href="#messages" data-page="messages">Messages</a>
     <a href="#cadeaux" data-page="cadeaux">Cadeaux</a>
+    <a href="#donnees" data-page="donnees">Données</a>
     <a href="#journal" data-page="journal">Journal</a>
   </nav>
 
@@ -137,6 +139,84 @@
       <div class="carte defile"><table><thead><tr><th>Pseudo</th><th>Commune</th><th>Rôle</th><th>État</th><th>Avis</th><th>Accord</th><th>Dernière activité</th><th>Actions</th></tr></thead><tbody id="personnes"></tbody></table></div>
     </section>
 
+    <!-- Messages (notifications) -->
+    <section class="page" data-page="messages" hidden>
+      <h1>Messages</h1>
+      <div class="carte">
+        <h2>Écrire un message</h2>
+        <p class="discret">Il arrive comme une notification sur les téléphones qui ont dit oui aux messages de Wassè. Un
+          téléphone en reçoit au plus un par jour. Tutoyer, rester taquin et gentil, jamais de tiret « — ».</p>
+        <form id="formulaire-message" class="pile-form">
+          <div class="ligne-form">
+            <label>À qui
+              <select id="msg-groupe">
+                <option value="tous">Tout le monde</option>
+                <option value="avec_compte">Avec un compte</option>
+                <option value="sans_compte">Sans compte</option>
+                <option value="ambassadeurs">Les ambassadeurs</option>
+              </select>
+            </label>
+            <label>Commune <input id="msg-commune" placeholder="Toutes" maxlength="80"></label>
+            <label>Absents depuis
+              <select id="msg-absents">
+                <option value="">Peu importe</option>
+                <option value="3">3 jours</option>
+                <option value="7">7 jours</option>
+                <option value="14">14 jours</option>
+                <option value="30">30 jours</option>
+              </select>
+            </label>
+            <label>Téléphone
+              <select id="msg-plateforme">
+                <option value="">Android et iPhone</option>
+                <option value="android">Android</option>
+                <option value="ios">iPhone</option>
+              </select>
+            </label>
+          </div>
+          <p class="vises"><strong id="msg-vises">…</strong> téléphones recevront ce message.</p>
+          <label>Titre <span class="discret" id="msg-compte-titre">0/60</span>
+            <input id="msg-titre" maxlength="60" required placeholder="Weekend en famille ?"></label>
+          <label>Texte <span class="discret" id="msg-compte-texte">0/180</span>
+            <textarea id="msg-texte" maxlength="180" rows="3" required placeholder="Apprends 3 mots de fon à ta mamie 😄"></textarea></label>
+          <label>En le touchant, ouvrir
+            <select id="msg-ecran">
+              <option value="/">L’accueil</option>
+              <option value="/seance">Le défi du jour</option>
+              <option value="/cadeaux">Les cadeaux</option>
+              <option value="/ma-voix">Prêter sa voix</option>
+            </select>
+          </label>
+          <div class="apercu" aria-label="Aperçu de la notification">
+            <img src="../images/icone-192.png" alt="" width="36" height="36">
+            <div><strong id="apercu-titre">Titre</strong><span id="apercu-texte">Texte du message</span></div>
+          </div>
+          <div class="boutons">
+            <button type="submit">Envoyer</button>
+            <span class="discret" id="heure-benin"></span>
+          </div>
+        </form>
+      </div>
+      <div class="carte defile">
+        <h2>Messages envoyés</h2>
+        <table><thead><tr><th>Quand</th><th>Message</th><th>Visés</th><th>Envoyés</th><th>Ouverts</th><th>Taux</th></tr></thead>
+          <tbody id="campagnes"></tbody></table>
+      </div>
+      <div class="carte">
+        <h2>Phrases drôles des messages automatiques</h2>
+        <p class="discret">Le téléphone les choisit tout seul selon le moment. « Ouvertes » : combien de fois chacune a fait
+          revenir quelqu’un ces 30 derniers jours. Gardez celles qui marchent. {serie} et {points} sont remplacés.</p>
+        <form id="formulaire-phrase" class="ligne-form">
+          <select id="phrase-categorie" aria-label="Moment"></select>
+          <input id="phrase-titre" maxlength="60" required placeholder="Titre">
+          <input id="phrase-texte" maxlength="180" required placeholder="Texte" class="large">
+          <button type="submit">Ajouter</button>
+        </form>
+        <div class="defile"><table><thead><tr><th>Moment</th><th>Titre</th><th>Texte</th><th>Ouvertes</th><th></th></tr></thead>
+          <tbody id="phrases-messages"></tbody></table></div>
+      </div>
+    </section>
+
     <!-- Cadeaux -->
     <section class="page" data-page="cadeaux" hidden>
       <h1>Cadeaux</h1>
@@ -150,6 +230,28 @@
         <p class="discret" id="depense"></p>
       </div>
       <div id="liste-cadeaux" class="liste-cartes"></div>
+    </section>
+
+    <!-- Données -->
+    <section class="page" data-page="donnees" hidden>
+      <h1>Données</h1>
+      <p class="discret">Ces deux fichiers servent à rendre le traducteur meilleur. Les notes « Juste » et les voix validées
+        deviennent des exemples d’entraînement : téléchargez-les, déposez-les sur Kaggle, puis cliquez sur Lancer
+        (voir reentrainement/LISEZMOI_retour.md). Ils ne contiennent ni pseudo, ni compte, ni numéro, ni commune.</p>
+      <div class="grille">
+        <div class="carte chiffre">
+          <h2>Notes « Juste » et « Faux »</h2>
+          <p class="valeur" id="donnees-notes">…</p>
+          <p class="sous" id="donnees-justes"></p>
+          <div class="boutons"><button type="button" id="telecharger-notes">Télécharger les notes (CSV)</button></div>
+        </div>
+        <div class="carte chiffre">
+          <h2>Voix validées</h2>
+          <p class="valeur" id="donnees-voix">…</p>
+          <p class="sous">Validées ou variantes, avec la phrase, le texte fon et le chemin du son sur le serveur.</p>
+          <div class="boutons"><button type="button" id="telecharger-voix">Télécharger les voix (CSV)</button></div>
+        </div>
+      </div>
     </section>
 
     <!-- Journal -->
