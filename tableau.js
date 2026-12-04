@@ -11,14 +11,22 @@ const graphes = {};
 const $ = (id) => document.getElementById(id);
 const nombre = (n) => (n ?? 0).toLocaleString('fr-FR');
 
+// La clé reste dans sessionStorage : elle s'efface à la fermeture de l'onglet et n'est pas lisible par les autres
+// pages de l'origine https://bill11715.github.io (localStorage l'était). Elle est redemandée à chaque nouvel onglet.
+function effacerAncienneCle() {
+  try { localStorage.removeItem(CLE_STOCKEE); } catch { /* rien */ }
+}
 function lireCle() {
-  try { return localStorage.getItem(CLE_STOCKEE) || ''; } catch { return ''; }
+  effacerAncienneCle();  // l'ancienne version la gardait dans localStorage : on l'efface au passage
+  try { return sessionStorage.getItem(CLE_STOCKEE) || ''; } catch { return ''; }
 }
 function garderCle(cle) {
-  try { localStorage.setItem(CLE_STOCKEE, cle); } catch { /* navigateur privé : la clé sera redemandée */ }
+  effacerAncienneCle();
+  try { sessionStorage.setItem(CLE_STOCKEE, cle); } catch { /* navigateur privé : la clé sera redemandée */ }
 }
 function oublierCle() {
-  try { localStorage.removeItem(CLE_STOCKEE); } catch { /* rien */ }
+  effacerAncienneCle();
+  try { sessionStorage.removeItem(CLE_STOCKEE); } catch { /* rien */ }
 }
 
 /** Les 30 derniers jours, AAAA-MM-JJ, du plus ancien à aujourd'hui (UTC, comme le serveur). */
@@ -641,6 +649,14 @@ async function ajouterPhrase(e) {
   }
 }
 
+/** Ce que montre la colonne « Envoyées » : le nombre une fois terminée, « interrompue » si le serveur a redémarré
+ * pendant l'envoi (le serveur la marque ainsi au démarrage), sinon « en cours… ». */
+function etatCampagne(c) {
+  if (c.etat === 'terminee') return `${nombre(c.envoyees)}${c.erreurs ? ` (${c.erreurs} en échec)` : ''}`;
+  if (c.etat === 'interrompue') return 'interrompue';
+  return 'en cours…';
+}
+
 async function chargerMessages() {
   heureBenin();
   mettreAJourApercu();
@@ -651,7 +667,7 @@ async function chargerMessages() {
     appel('/admin/notifications/phrases'), mettreAJourVises()]);
   const lignes = campagnes.campagnes.map((c) => cellules(quand(c.cree_le),
     el('span', {}, el('strong', {}, c.titre), el('br'), el('span', { classe: 'discret' }, c.texte)),
-    nombre(c.visees), c.etat === 'terminee' ? `${nombre(c.envoyees)}${c.erreurs ? ` (${c.erreurs} en échec)` : ''}` : 'en cours…',
+    nombre(c.visees), etatCampagne(c),
     nombre(c.ouvertes), c.envoyees ? `${Math.round((100 * c.ouvertes) / c.envoyees)} %` : '–'));
   $('campagnes').replaceChildren(...(lignes.length ? lignes : [vide(6, 'Aucun message envoyé pour l’instant.')]));
   const tri = [...phrases.phrases].sort((a, b) => Object.keys(MOMENTS).indexOf(a.categorie)
