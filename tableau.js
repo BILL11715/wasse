@@ -213,6 +213,17 @@ function montrerChiffres(d) {
   if (!entrees.length) plateformes.append(li('Pas encore de données', ''));
   for (const [p, n] of entrees) plateformes.append(li(noms[p] || p, nombre(n)));
 
+  const connexions = $('connexions');
+  connexions.replaceChildren();
+  if (!d.connexions) connexions.append(li('Mettez le serveur à jour pour voir ce chiffre', ''));
+  else {
+    const c = d.connexions;
+    connexions.append(li('Google', nombre(c.google)), li('Apple', nombre(c.apple)), li('E-mail', nombre(c.email)),
+      li('Pseudo seul', nombre(c.pseudo_seul)));
+    if (c.avec_nom !== undefined) connexions.append(li('Avec un prénom', nombre(c.avec_nom)), li('Avec une photo', nombre(c.avec_photo)));
+  }
+  montrerVersionsEnUsage($('versions-usage'), d.versions_en_usage);
+
   const corps = $('plantages');
   corps.replaceChildren();
   if (!d.plantages.length) {
@@ -575,7 +586,7 @@ async function envoyerMessage(e) {
   }
   if (!confirm(`Envoyer « ${titre} » à ${nombre(n)} téléphone${n > 1 ? 's' : ''} ?`)) return;
   const bouton = document.querySelector('#formulaire-message button[type=submit]');
-  bouton.disabled = true; // un seul envoi à la fois (le serveur ne renvoie de toute façon pas deux fois)
+  bouton.disabled = true; // un seul envoi à la fois (le même message redemandé dans la minute ne repart pas)
   try {
     await appel('/admin/notifications/envoyer', { methode: 'POST',
       corps: { filtre: filtreMessage(), titre, texte, ecran: $('msg-ecran').value } });
@@ -656,6 +667,66 @@ async function chargerMessages() {
   }));
 }
 
+// --- Mises à jour de l'app (GET et PUT /admin/versions-app) --------------------------------------------------
+
+const NOMS_PLATEFORMES = { android: 'Android', ios: 'iPhone', web: 'Web', inconnue: 'Inconnu' };
+let versionsLues = null;
+
+function montrerVersionsEnUsage(liste, versions) {
+  liste.replaceChildren();
+  if (!versions) {
+    liste.append(li('Mettez le serveur à jour pour voir ce chiffre', ''));
+    return;
+  }
+  const lignes = Object.entries(versions).flatMap(([p, vs]) => vs.map((v) => li(
+    `${NOMS_PLATEFORMES[p] || p} : ${v.version === null ? 'version inconnue (avant la v3)' : `construction ${v.version}`}`,
+    nombre(v.telephones))));
+  liste.append(...(lignes.length ? lignes : [li('Pas encore de données', '')]));
+}
+
+async function chargerMisesAJour() {
+  let versions;
+  try {
+    versions = await appel('/admin/versions-app');
+  } catch (err) {
+    if (err.statut === 404) {
+      annoncer('Mettez le serveur à jour pour régler les versions d’ici.', 'ko');
+      return;
+    }
+    throw err;
+  }
+  versionsLues = versions;
+  for (const p of ['android', 'ios']) {
+    $(`v-${p}-derniere`).value = versions[p].derniere;
+    $(`v-${p}-minimum`).value = versions[p].minimum;
+  }
+  const d = await appel('/tableau-de-bord/donnees');
+  montrerVersionsEnUsage($('versions-usage-maj'), d.versions_en_usage);
+}
+
+async function enregistrerVersions(e) {
+  e.preventDefault();
+  const corps = {};
+  for (const p of ['android', 'ios']) {
+    corps[p] = { derniere: Number($(`v-${p}-derniere`).value), minimum: Number($(`v-${p}-minimum`).value) };
+  }
+  const montes = ['android', 'ios'].filter((p) => versionsLues && corps[p].minimum > versionsLues[p].minimum);
+  if (montes.length && !confirm(`La version minimale monte pour ${montes.map((p) => NOMS_PLATEFORMES[p]).join(' et ')}. `
+    + 'Les téléphones plus anciens seront bloqués jusqu’à la mise à jour. Cette version est-elle bien publiée sur le store ?')) return;
+  const bouton = document.querySelector('#formulaire-versions button[type=submit]');
+  bouton.disabled = true;
+  try {
+    versionsLues = await appel('/admin/versions-app', { methode: 'PUT', corps });
+    annoncer('Versions enregistrées. Les téléphones le verront à leur prochaine ouverture.');
+    await chargerMisesAJour();
+  } catch (err) {
+    if (err instanceof ErreurCle) throw err;
+    annoncer(`Impossible d’enregistrer : ${err.message}`, 'ko');
+  } finally {
+    bouton.disabled = false;
+  }
+}
+
 // --- Données (exports pour réentraîner le traducteur) ---------------------------------------------------------
 
 // Un serveur d'avant les exports (pas encore mis à jour) répond 404 : un message clair plutôt que « Not Found ».
@@ -703,7 +774,7 @@ async function telecharger(chemin, nom, bouton) {
 // --- Navigation et chargement -------------------------------------------------------------------------------
 
 const PAGES = { vue: chargerVue, utilisateurs: chargerUtilisateurs, voix: chargerVoix, ambassadeurs: chargerAmbassadeurs,
-  messages: chargerMessages, cadeaux: chargerCadeaux, donnees: chargerDonnees, journal: chargerJournal };
+  messages: chargerMessages, 'mises-a-jour': chargerMisesAJour, cadeaux: chargerCadeaux, donnees: chargerDonnees, journal: chargerJournal };
 
 function pageCourante() {
   const p = location.hash.replace('#', '');
@@ -774,6 +845,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('formulaire-reglages').addEventListener('submit', (e) => void enregistrerReglages(e));
   $('formulaire-message').addEventListener('submit', (e) => void envoyerMessage(e));
   $('formulaire-phrase').addEventListener('submit', (e) => void ajouterPhrase(e));
+  $('formulaire-versions').addEventListener('submit', (e) => void enregistrerVersions(e));
   $('telecharger-notes').addEventListener('click', (e) => void telecharger('/admin/export/notes.csv',
     `wasse-notes-${new Date().toISOString().slice(0, 10)}.csv`, e.currentTarget));
   $('telecharger-voix').addEventListener('click', (e) => void telecharger('/admin/export/voix.csv',

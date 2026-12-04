@@ -7,9 +7,9 @@
 <meta name="referrer" content="no-referrer">
 <title>Tableau de bord Wassè</title>
 <link rel="icon" href="../images/icone-192.png">
-<link rel="stylesheet" href="../tableau.css?v=4">
+<link rel="stylesheet" href="../tableau.css?v=5">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
-<script src="../tableau.js?v=5" defer></script>
+<script src="../tableau.js?v=6" defer></script>
 </head>
 <body>
 <header class="barre">
@@ -38,6 +38,7 @@
     <a href="#voix" data-page="voix">Voix à écouter</a>
     <a href="#ambassadeurs" data-page="ambassadeurs">Ambassadeurs</a>
     <a href="#messages" data-page="messages">Messages</a>
+    <a href="#mises-a-jour" data-page="mises-a-jour">Mises à jour</a>
     <a href="#cadeaux" data-page="cadeaux">Cadeaux</a>
     <a href="#donnees" data-page="donnees">Données</a>
     <a href="#journal" data-page="journal">Journal</a>
@@ -76,6 +77,8 @@
       <div class="grille">
         <div class="carte"><h2>Voix en fon</h2><ul class="liste" id="voix-resume"></ul></div>
         <div class="carte"><h2>Téléphones</h2><ul class="liste" id="plateformes"></ul></div>
+        <div class="carte"><h2>Comment on se connecte</h2><p class="discret">Comptes reliés à chaque façon (un compte peut en avoir plusieurs).</p><ul class="liste" id="connexions"></ul></div>
+        <div class="carte"><h2>Versions de l’app en usage</h2><p class="discret">Téléphones vus en 30 jours, par numéro de construction.</p><ul class="liste" id="versions-usage"></ul></div>
         <div class="carte">
           <h2>Les stores et les outils</h2>
           <ul class="liens">
@@ -144,8 +147,8 @@
       <h1>Messages</h1>
       <div class="carte">
         <h2>Écrire un message</h2>
-        <p class="discret">Il arrive comme une notification sur les téléphones qui ont dit oui aux messages de Wassè. Un
-          téléphone en reçoit au plus un par jour. Tutoyer, rester taquin et gentil, jamais de tiret « — ».</p>
+        <p class="discret">Il arrive comme une notification sur les téléphones qui ont dit oui aux messages de Wassè. Pas de
+          limite : chaque message part, même plusieurs le même jour. Tutoyer, rester taquin et gentil, jamais de tiret « — ».</p>
         <form id="formulaire-message" class="pile-form">
           <div class="ligne-form">
             <label>À qui
@@ -218,6 +221,35 @@
     </section>
 
     <!-- Cadeaux -->
+    <!-- Mises à jour de l'app (invitation ou blocage, comme WhatsApp) -->
+    <section class="page" data-page="mises-a-jour" hidden>
+      <h1>Mises à jour de l’app</h1>
+      <div class="carte">
+        <h2>Imposer ou conseiller une version</h2>
+        <p class="discret">Les versions se comptent par <strong>numéro de construction</strong> (versionCode sur Android,
+          buildNumber sur iPhone), celui qui augmente à chaque envoi aux stores. 0 veut dire « rien ».</p>
+        <ul class="discret">
+          <li><strong>Dernière version</strong> : en dessous, l’app invite à mettre à jour, avec « Pas maintenant ».</li>
+          <li><strong>Version minimale</strong> : en dessous, l’app est <strong>bloquée</strong> sur « Mettre à jour ».
+            Ne la monter qu’une fois la nouvelle version <strong>publiée sur le store</strong>, sinon les gens seraient
+            bloqués sans rien pouvoir installer.</li>
+          <li>Seules les versions qui savent lire ce réglage obéissent (pas la toute première version).</li>
+        </ul>
+        <form id="formulaire-versions" class="pile-form">
+          <div class="ligne-form">
+            <label>Android : dernière<input id="v-android-derniere" type="number" min="0" step="1" required></label>
+            <label>Android : minimale<input id="v-android-minimum" type="number" min="0" step="1" required></label>
+          </div>
+          <div class="ligne-form">
+            <label>iPhone : dernière<input id="v-ios-derniere" type="number" min="0" step="1" required></label>
+            <label>iPhone : minimale<input id="v-ios-minimum" type="number" min="0" step="1" required></label>
+          </div>
+          <div><button type="submit">Enregistrer</button></div>
+        </form>
+      </div>
+      <div class="carte"><h2>Versions en usage (30 jours)</h2><ul class="liste" id="versions-usage-maj"></ul></div>
+    </section>
+
     <section class="page" data-page="cadeaux" hidden>
       <h1>Cadeaux</h1>
       <div class="carte">
