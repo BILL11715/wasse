@@ -232,6 +232,8 @@ function montrerChiffres(d) {
   }
   montrerVersionsEnUsage($('versions-usage'), d.versions_en_usage);
 
+  montrerProblemes($('problemes'), d.problemes, noms);
+
   const corps = $('plantages');
   corps.replaceChildren();
   if (!d.plantages.length) {
@@ -250,6 +252,44 @@ function montrerChiffres(d) {
       const td = document.createElement('td');
       td.textContent = texte;
       if (classe) td.className = classe;
+      tr.append(td);
+    }
+    corps.append(tr);
+  }
+}
+
+// Les problèmes regroupés : le nom lisible du type et, quand on le connaît, ce que veut dire le code.
+const PROBLEMES = {
+  connexion_google: 'Connexion Google', connexion_apple: 'Connexion Apple', voix_phrase: 'Voix d’une phrase',
+  tour: 'Tour de conversation', phrase: 'Phrase demandée au serveur',
+};
+const CODES = {
+  '10': '10 : empreinte SHA-1 ou identifiant Android pas reconnus par Google',
+  '7': '7 : pas de réseau', '12500': '12500 : échec chez Google (services Google à jour ?)',
+  '8': '8 : erreur interne de Google, réessayer', sans_services_google: 'téléphone sans services Google',
+  sans_jeton: 'Google n’a pas donné de jeton', injoignable: 'serveur injoignable', serveur: 'erreur du serveur',
+  lecture: 'le son reçu n’a pas pu être joué', inconnue: 'erreur inconnue',
+};
+
+function montrerProblemes(corps, problemes, noms) {
+  corps.replaceChildren();
+  if (!problemes) problemes = [];
+  if (!problemes.length) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 6;
+    td.textContent = 'Aucun problème reçu.';
+    tr.append(td);
+    corps.append(tr);
+  }
+  for (const p of problemes) {
+    const tr = document.createElement('tr');
+    const quand = new Date(p.dernier);
+    for (const texte of [PROBLEMES[p.type] || p.type || '–', CODES[p.erreur] || p.erreur || '–',
+      noms[p.plateforme] || p.plateforme || '–', nombre(p.fois), nombre(p.telephones),
+      Number.isNaN(quand.getTime()) ? (p.dernier || '–') : quand.toLocaleString('fr-FR')]) {
+      const td = document.createElement('td');
+      td.textContent = texte;
       tr.append(td);
     }
     corps.append(tr);
