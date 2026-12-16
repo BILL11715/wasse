@@ -7,9 +7,9 @@
 <meta name="referrer" content="no-referrer">
 <title>Tableau de bord Wassè</title>
 <link rel="icon" href="../images/icone-192.png">
-<link rel="stylesheet" href="../tableau.css?v=6">
+<link rel="stylesheet" href="../tableau.css?v=7">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
-<script src="../tableau.js?v=9" defer></script>
+<script src="../tableau.js?v=10" defer></script>
 </head>
 <body>
 <header class="barre">
@@ -166,10 +166,35 @@
     <section class="page" data-page="utilisateurs" hidden>
       <div class="entete-page">
         <h1>Utilisateurs <span class="compteur" id="nb-comptes"></span></h1>
-        <input id="filtre-comptes" type="search" placeholder="Chercher un pseudo ou une commune">
+        <button id="telecharger-comptes" type="button" class="secondaire">Télécharger en CSV</button>
       </div>
-      <p class="discret">Les personnes qui ont créé un compte. Celles qui traduisent sans compte n’apparaissent pas ici (voir « Installations suivies » dans la vue d’ensemble). Le numéro de téléphone n’est jamais affiché ici.</p>
-      <div class="carte defile"><table><thead><tr><th>Pseudo</th><th>Commune</th><th>Inscrit le</th><th>Rôle</th><th>Points</th><th>Voix</th><th>Notes</th><th>Tél.</th><th></th></tr></thead><tbody id="comptes"></tbody></table></div>
+      <div class="grille chiffres" id="chiffres-comptes"></div>
+      <div class="ligne-form outils-table">
+        <input id="filtre-comptes" class="large" type="search" placeholder="Chercher un pseudo, un nom, un e-mail ou une commune" aria-label="Chercher un compte">
+        <select id="filtre-connexion" aria-label="Façon de se connecter">
+          <option value="">Toutes les façons de se connecter</option>
+          <option value="google">Google</option>
+          <option value="apple">Apple</option>
+          <option value="email">E-mail + mot de passe</option>
+          <option value="secours">Code de secours seul</option>
+        </select>
+      </div>
+      <p class="discret">Les personnes qui ont créé un compte. Celles qui traduisent sans compte n’apparaissent pas ici (voir « Installations suivies » dans la vue d’ensemble). Les mots de passe ne sont jamais montrés ni téléchargés : seulement s’il y en a un. Le numéro de téléphone n’est jamais affiché ici. Cliquez sur un titre de colonne pour trier.</p>
+      <div class="carte defile"><table class="table-admin"><thead><tr id="entetes-comptes"></tr></thead><tbody id="comptes"></tbody></table></div>
+      <div class="pagination">
+        <span id="position-comptes" class="discret"></span>
+        <div class="boutons">
+          <label class="case discret">Par page
+            <select id="par-page-comptes" aria-label="Comptes par page">
+              <option value="10">10</option>
+              <option value="20" selected>20</option>
+              <option value="50">50</option>
+            </select>
+          </label>
+          <button id="precedent-comptes" type="button" class="petit secondaire">Précédent</button>
+          <button id="suivant-comptes" type="button" class="petit secondaire">Suivant</button>
+        </div>
+      </div>
     </section>
 
     <!-- Voix -->

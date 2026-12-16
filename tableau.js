@@ -529,28 +529,164 @@ const NOMS_ACTIONS = { voix_validee: 'Voix validée', voix_refusee: 'Voix refus�
 // --- Utilisateurs ------------------------------------------------------------------------------------------
 
 let comptesCharges = [];
+const etatComptes = { tri: 'cree_le', sens: -1, page: 0 };
+
+const CONNEXIONS = { google: 'Google', apple: 'Apple', email: 'E-mail + mot de passe', secours: 'Code de secours seul' };
+const ORDRE_CONNEXIONS = ['google', 'apple', 'email', 'secours'];
+const ouiNon = (v) => (v === true ? 'oui' : v === false ? 'non' : '');
+const nomDuRole = (c) => (c.role
+  ? `${NOMS_ROLES[c.role] || c.role}${c.niveau ? ` (niv. ${c.niveau})` : ''}${c.en_pause ? ', en pause' : ''}` : '');
+const connexionsDe = (c) => (c.connexions && c.connexions.length ? c.connexions : ['secours']);
+const nomsConnexions = (c) => connexionsDe(c).map((f) => CONNEXIONS[f] || f).join(', ');
+
+// Une colonne : son titre, la valeur qui sert au tri (et au CSV, sauf csv donné), et ce que la cellule montre.
+// Aucune colonne ne porte quoi que ce soit du mot de passe : seulement s'il y en a un (a_mot_de_passe, oui ou non).
+const COLONNES = [
+  { cle: 'pseudo', titre: 'Pseudo', val: (c) => c.pseudo, vue: (c) => el('strong', {}, c.pseudo) },
+  { cle: 'prenom', titre: 'Prénom', val: (c) => c.prenom || '' },
+  { cle: 'nom', titre: 'Nom', val: (c) => c.nom || '' },
+  { cle: 'email', titre: 'E-mail', val: (c) => c.email || '', classe: 'email' },
+  { cle: 'connexions', titre: 'Connexion', val: nomsConnexions,
+    vue: (c) => el('span', { classe: 'badges' }, connexionsDe(c).map((f) => el('span', { classe: `badge ${f}` }, CONNEXIONS[f] || f))) },
+  { cle: 'a_mot_de_passe', titre: 'Mot de passe', val: (c) => (c.a_mot_de_passe ? 1 : 0), csv: (c) => ouiNon(!!c.a_mot_de_passe),
+    vue: (c) => (c.a_mot_de_passe ? el('span', { classe: 'mdp', title: 'Un mot de passe existe (jamais affiché)' }, '•••••••') : '–') },
+  { cle: 'email_verifie', titre: 'E-mail vérifié', val: (c) => (c.email_verifie === true ? 2 : c.email_verifie === false ? 1 : 0),
+    csv: (c) => ouiNon(c.email_verifie),
+    vue: (c) => (c.email_verifie === true ? el('span', { classe: 'ok' }, 'Oui') : c.email_verifie === false ? el('span', { classe: 'ko' }, 'Non') : '–') },
+  { cle: 'commune', titre: 'Commune', val: (c) => c.commune || '' },
+  { cle: 'cree_le', titre: 'Inscrit le', val: (c) => c.cree_le || '', vue: (c) => jour(c.cree_le), csv: (c) => c.cree_le || '' },
+  { cle: 'derniere_activite', titre: 'Dernière activité', val: (c) => c.derniere_activite || '',
+    vue: (c) => quand(c.derniere_activite), csv: (c) => c.derniere_activite || '' },
+  { cle: 'role', titre: 'Rôle', val: nomDuRole, vue: (c) => nomDuRole(c) || '–' },
+  { cle: 'points', titre: 'Points', val: (c) => c.points ?? -1, vue: (c) => nombre(c.points), csv: (c) => c.points ?? '', classe: 'nombre' },
+  { cle: 'voix', titre: 'Voix', val: (c) => c.voix || 0, vue: (c) => nombre(c.voix), classe: 'nombre' },
+  { cle: 'notes', titre: 'Notes', val: (c) => c.notes || 0, vue: (c) => nombre(c.notes), classe: 'nombre' },
+  { cle: 'telephones', titre: 'Tél.', val: (c) => c.telephones || 0, vue: (c) => nombre(c.telephones), classe: 'nombre' },
+];
+
+function comparer(a, b) {
+  const vide = (v) => v === '' || v === null || v === undefined;
+  if (vide(a) && vide(b)) return 0;
+  if (vide(a)) return 1;  // les cases vides restent en bas, dans les deux sens
+  if (vide(b)) return -1;
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  return String(a).localeCompare(String(b), 'fr', { sensitivity: 'base', numeric: true });
+}
+
+function comptesFiltres() {
+  const filtre = $('filtre-comptes').value.trim().toLowerCase();
+  const connexion = $('filtre-connexion').value;
+  const colonne = COLONNES.find((x) => x.cle === etatComptes.tri) || COLONNES[0];
+  return comptesCharges
+    .filter((c) => !filtre || [c.pseudo, c.prenom, c.nom, c.email, c.commune].join(' ').toLowerCase().includes(filtre))
+    .filter((c) => !connexion || connexionsDe(c).includes(connexion))
+    .map((c, i) => [c, i])
+    .sort(([a, i], [b, j]) => {
+      const va = colonne.val(a);
+      const vb = colonne.val(b);
+      const vide = (v) => v === '' || v === null || v === undefined;
+      if (vide(va) !== vide(vb)) return comparer(va, vb);
+      return comparer(va, vb) * etatComptes.sens || i - j;
+    })
+    .map(([c]) => c);
+}
+
+function montrerChiffresComptes() {
+  const limite = Date.now() - 7 * 24 * 3600 * 1000;
+  const nouveaux = comptesCharges.filter((c) => c.cree_le && new Date(c.cree_le).getTime() >= limite).length;
+  const total = comptesCharges.length;
+  const part = (n) => (total ? `${Math.round((n / total) * 100)} % des comptes` : '');
+  const tuiles = [chiffre('Comptes', nombre(total), `${nombre(comptesCharges.filter((c) => c.a_mot_de_passe).length)} avec mot de passe`),
+    chiffre('Nouveaux sur 7 jours', nombre(nouveaux), part(nouveaux))];
+  for (const f of ORDRE_CONNEXIONS) {
+    const n = comptesCharges.filter((c) => connexionsDe(c).includes(f)).length;
+    tuiles.push(chiffre(CONNEXIONS[f], nombre(n), part(n)));
+  }
+  $('chiffres-comptes').replaceChildren(...tuiles);
+}
+
+function montrerEntetesComptes() {
+  $('entetes-comptes').replaceChildren(
+    ...COLONNES.map((col) => {
+      const actif = etatComptes.tri === col.cle;
+      return el('th', {
+        classe: `triable${actif ? ' trie' : ''}${col.classe === 'nombre' ? ' nombre' : ''}`,
+        scope: 'col', tabindex: 0, 'aria-sort': actif ? (etatComptes.sens > 0 ? 'ascending' : 'descending') : 'none',
+        title: 'Trier', onclick: () => trierComptes(col.cle),
+        onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); trierComptes(col.cle); } },
+      }, col.titre, el('span', { classe: 'sens', 'aria-hidden': 'true' }, actif ? (etatComptes.sens > 0 ? '▲' : '▼') : ''));
+    }),
+    el('th', {}, ''));
+}
+
+function trierComptes(cle) {
+  if (etatComptes.tri === cle) etatComptes.sens = -etatComptes.sens;
+  else {
+    etatComptes.tri = cle;
+    // Dates, nombres et oui/non : du plus grand au plus petit d'abord ; textes : de A à Z.
+    etatComptes.sens = ['cree_le', 'derniere_activite', 'points', 'voix', 'notes', 'telephones', 'a_mot_de_passe', 'email_verifie'].includes(cle) ? -1 : 1;
+  }
+  etatComptes.page = 0;
+  montrerComptes();
+}
 
 function montrerComptes() {
-  const filtre = $('filtre-comptes').value.trim().toLowerCase();
-  const liste = comptesCharges.filter((c) => !filtre || `${c.pseudo} ${c.commune}`.toLowerCase().includes(filtre));
-  $('nb-comptes').textContent = `${comptesCharges.length}`;
+  const liste = comptesFiltres();
+  const parPage = Number($('par-page-comptes').value) || 20;
+  const pages = Math.max(1, Math.ceil(liste.length / parPage));
+  etatComptes.page = Math.min(Math.max(0, etatComptes.page), pages - 1);
+  const debut = etatComptes.page * parPage;
+  const morceau = liste.slice(debut, debut + parPage);
+  $('nb-comptes').textContent = `${nombre(comptesCharges.length)}`;
+  montrerEntetesComptes();
   const corps = $('comptes');
   corps.replaceChildren();
-  if (!liste.length) corps.append(vide(9, filtre ? 'Aucun compte ne correspond.' : 'Aucun compte pour l’instant.'));
-  for (const c of liste) {
-    const role = c.role ? `${NOMS_ROLES[c.role] || c.role}${c.niveau ? ` (niv. ${c.niveau})` : ''}${c.en_pause ? ', en pause' : ''}` : '–';
+  const filtre = $('filtre-comptes').value.trim() || $('filtre-connexion').value;
+  if (!morceau.length) corps.append(vide(COLONNES.length + 1, filtre ? 'Aucun compte ne correspond.' : 'Aucun compte pour l’instant.'));
+  for (const c of morceau) {
     const bouton = c.role ? '' : el('button', { type: 'button', classe: 'petit secondaire', onclick: () => {
       location.hash = '#ambassadeurs';
       $('pseudo-ambassadeur').value = c.pseudo;
       $('pseudo-ambassadeur').focus();
     } }, 'Nommer ambassadeur');
-    corps.append(cellules(c.pseudo, c.commune || '–', jour(c.cree_le), role, nombre(c.points), nombre(c.voix),
-      nombre(c.notes), nombre(c.telephones), bouton));
+    corps.append(el('tr', {}, ...COLONNES.map((col) => {
+      const v = col.vue ? col.vue(c) : col.val(c);
+      return el('td', { classe: col.classe }, v === '' || v === null || v === undefined ? '–' : v);
+    }), el('td', {}, bouton)));
   }
+  $('position-comptes').textContent = liste.length
+    ? `${nombre(debut + 1)} à ${nombre(debut + morceau.length)} sur ${nombre(liste.length)}${liste.length !== comptesCharges.length ? ` (filtrés parmi ${nombre(comptesCharges.length)})` : ''}`
+    : `0 sur ${nombre(comptesCharges.length)}`;
+  $('precedent-comptes').disabled = etatComptes.page === 0;
+  $('suivant-comptes').disabled = etatComptes.page >= pages - 1;
+}
+
+// CSV pour Excel : toutes les lignes filtrées et triées (pas seulement la page), point-virgule, UTF-8 avec BOM. Pour le
+// mot de passe, seulement oui ou non.
+function csvDesComptes() {
+  const champ = (v) => {
+    if (typeof v === 'number') return String(v);
+    const t = String(v ?? '');
+    return /[";\r\n]/.test(t) || /^[=+\-@]/.test(t) ? `"${(/^[=+\-@]/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"` : t;
+  };
+  const lignes = [COLONNES.map((col) => champ(col.titre)).join(';')];
+  for (const c of comptesFiltres()) lignes.push(COLONNES.map((col) => champ(col.csv ? col.csv(c) : col.val(c))).join(';'));
+  return `\uFEFF${lignes.join('\r\n')}\r\n`;
+}
+
+function telechargerComptes() {
+  const nom = `wasse-comptes-${new Date().toISOString().slice(0, 10)}.csv`;
+  const lien = el('a', { href: URL.createObjectURL(new Blob([csvDesComptes()], { type: 'text/csv;charset=utf-8' })), download: nom });
+  document.body.append(lien);
+  lien.click();
+  lien.remove();
+  setTimeout(() => URL.revokeObjectURL(lien.href), 60 * 1000);
+  annoncer(`${nom} téléchargé (${nombre(comptesFiltres().length)} comptes).`);
 }
 
 async function chargerUtilisateurs() {
   comptesCharges = (await appel('/admin/comptes')).comptes;
+  montrerChiffresComptes();
   montrerComptes();
 }
 
@@ -1066,7 +1202,12 @@ document.addEventListener('DOMContentLoaded', () => {
     oublierCle();
     demanderCle();
   });
-  $('filtre-comptes').addEventListener('input', montrerComptes);
+  $('filtre-comptes').addEventListener('input', () => { etatComptes.page = 0; montrerComptes(); });
+  $('filtre-connexion').addEventListener('change', () => { etatComptes.page = 0; montrerComptes(); });
+  $('par-page-comptes').addEventListener('change', () => { etatComptes.page = 0; montrerComptes(); });
+  $('precedent-comptes').addEventListener('click', () => { etatComptes.page -= 1; montrerComptes(); });
+  $('suivant-comptes').addEventListener('click', () => { etatComptes.page += 1; montrerComptes(); });
+  $('telecharger-comptes').addEventListener('click', telechargerComptes);
   $('filtre-voix').addEventListener('change', () => void charger());
   $('formulaire-ambassadeur').addEventListener('submit', (e) => void nommerAmbassadeur(e));
   $('formulaire-reglages').addEventListener('submit', (e) => void enregistrerReglages(e));

@@ -109,3 +109,28 @@ button.petit { min-height: 32px; padding: 4px 12px; font-size: 13px; }
 .marche .jauge { height: 12px; border-radius: 6px; }
 .marche .jauge span { border-radius: 6px; }
 .defile.haut { max-height: 340px; overflow-y: auto; }
+
+/* Utilisateurs : table d'administration triable, filtrée et découpée en pages */
+.outils-table { margin: 0; }
+.outils-table input, .outils-table select, .pagination select { font: inherit; padding: 8px 12px;
+  border: 1px solid var(--ligne); border-radius: 12px; min-height: 40px; background: var(--blanc); }
+.pagination select { min-height: 32px; padding: 4px 8px; }
+.table-admin th { white-space: nowrap; background: var(--blanc); color: var(--gris); font-weight: 700; }
+.table-admin th.triable { cursor: pointer; user-select: none; }
+.table-admin th.triable:hover, .table-admin th.trie { color: var(--lagune-fonce); }
+.table-admin th .sens { display: inline-block; width: 1em; margin-left: 2px; font-size: 11px; }
+.table-admin td { white-space: nowrap; }
+.table-admin td.email { white-space: normal; overflow-wrap: anywhere; min-width: 160px; }
+.table-admin td.nombre, .table-admin th.nombre { text-align: right; }
+.table-admin tbody tr:hover { background: var(--creme); }
+.badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: var(--lagune-clair); color: var(--lagune-fonce); white-space: nowrap; }
+.badge.google { background: #E8F0FE; color: #1A4FA0; }
+.badge.apple { background: #ECECEC; color: #1D1D1F; }
+.badge.email { background: var(--vert-clair); color: var(--vert); }
+.badge.secours { background: #FDF1DC; color: #8A5A12; }
+.mdp { letter-spacing: 1px; color: var(--gris); }
+.pagination { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.pagination .case { font-weight: 400; }
+button:disabled { opacity: 0.5; cursor: default; }
