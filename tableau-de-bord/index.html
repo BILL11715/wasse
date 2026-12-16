@@ -7,9 +7,9 @@
 <meta name="referrer" content="no-referrer">
 <title>Tableau de bord Wassè</title>
 <link rel="icon" href="../images/icone-192.png">
-<link rel="stylesheet" href="../tableau.css?v=5">
+<link rel="stylesheet" href="../tableau.css?v=6">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
-<script src="../tableau.js?v=7" defer></script>
+<script src="../tableau.js?v=9" defer></script>
 </head>
 <body>
 <header class="barre">
@@ -34,6 +34,7 @@
 <div id="appli" class="appli" hidden>
   <nav class="menu" aria-label="Menu du tableau">
     <a href="#vue" data-page="vue">Vue d’ensemble</a>
+    <a href="#parcours" data-page="parcours">Parcours</a>
     <a href="#utilisateurs" data-page="utilisateurs">Utilisateurs</a>
     <a href="#voix" data-page="voix">Voix à écouter</a>
     <a href="#ambassadeurs" data-page="ambassadeurs">Ambassadeurs</a>
@@ -100,6 +101,64 @@
         <h2>Derniers plantages de l’app</h2>
         <p class="discret">Envoyés seulement par les téléphones qui ont accepté les statistiques.</p>
         <div class="defile"><table><thead><tr><th>Quand</th><th>Écran</th><th>Message</th><th>Téléphone</th></tr></thead><tbody id="plantages"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- Parcours : les chiffres pour décider, sur 30 jours -->
+    <section class="page" data-page="parcours" hidden>
+      <h1>Parcours des 30 derniers jours</h1>
+      <p class="discret">Seulement les téléphones qui ont accepté les statistiques d’utilisation : ceux qui refusent à l’accueil n’apparaissent jamais ici. Jours en heure UTC.</p>
+      <div class="carte">
+        <h2>De l’ouverture à la première traduction</h2>
+        <p class="discret">Les téléphones ouverts pour la première fois ces 30 jours, puis ceux d’entre eux qui ont terminé l’accueil, puis ceux qui ont réussi au moins une traduction. Le pourcentage compare à la marche du dessus : la marche qui perd le plus est celle à soigner d’abord.</p>
+        <div id="entonnoir" class="entonnoir"></div>
+      </div>
+      <div class="carte">
+        <h2>Clics sur le lien d’installation, par canal</h2>
+        <p class="discret">Le lien https://bill11715.github.io/wasse/app/?src=canal (partages depuis l’app, campagnes) : combien de fois il a été ouvert ces 30 jours, et sur quel appareil. Donnez un canal différent à chaque campagne (par exemple ?src=tiktok) pour voir laquelle amène du monde.</p>
+        <ul class="liste barres" id="liens-canaux"></ul>
+      </div>
+      <div class="carte">
+        <h2>Ceux qui reviennent</h2>
+        <p class="discret">Pour chaque jour de première ouverture : combien de ces téléphones reviennent le lendemain (J1) et le septième jour (J7). Un tiret : ce jour n’est pas encore fini. Avec moins de 10 téléphones par jour, regardez surtout le total.</p>
+        <div class="grille chiffres" id="retour-total"></div>
+        <div class="defile haut"><table><thead><tr><th>Première ouverture</th><th>Nouveaux téléphones</th><th>Revenus J1</th><th>Revenus J7</th></tr></thead><tbody id="retour"></tbody></table></div>
+      </div>
+      <div class="grille">
+        <div class="carte">
+          <h2>Tours traduits par mode</h2>
+          <p class="discret">Les modes que l’on utilise vraiment. « Personnes » : téléphones différents. Un mode peu utilisé est à rendre plus visible ou à retirer.</p>
+          <ul class="liste barres" id="modes"></ul>
+        </div>
+        <div class="carte">
+          <h2>Tours traduits par langue parlée</h2>
+          <p class="discret">La langue dans laquelle la personne a parlé ou écrit avant la traduction.</p>
+          <ul class="liste barres" id="langues-tours"></ul>
+        </div>
+      </div>
+      <div class="carte">
+        <h2>Temps d’une traduction vu par la personne</h2>
+        <p class="discret">Par jour, la médiane (la moitié des tours sont plus rapides) et le 90e centile (9 tours sur 10 sont plus rapides). « Tout le tour » est mesuré sur le téléphone, réseau compris ; « serveur » est le seul calcul du serveur. Un grand écart entre les deux veut dire que le réseau ou le téléphone ralentit.</p>
+        <div class="grille chiffres" id="temps-total"></div>
+        <canvas id="g-temps-tour"></canvas>
+        <p class="discret" id="temps-vide" hidden>Pas encore de mesure : seules les versions récentes de l’app envoient ce temps.</p>
+      </div>
+      <div class="grille">
+        <div class="carte">
+          <h2>Erreurs de tour par type</h2>
+          <p class="discret">Pourquoi un tour n’a pas abouti. « Annulé » est un choix de la personne, pas une panne ; « silence » ou « rien entendu » parlent du micro ou de la façon de parler ; « injoignable » ou « serveur » parlent du réseau ou du serveur.</p>
+          <div class="defile"><table><thead><tr><th>Type</th><th>Fois</th><th>Personnes</th><th>Part des tours</th></tr></thead><tbody id="erreurs-tour"></tbody></table></div>
+        </div>
+        <div class="carte">
+          <h2>Écrans les plus vus</h2>
+          <p class="discret">Combien de fois chaque écran s’est affiché, et sur combien de téléphones.</p>
+          <ul class="liste barres" id="ecrans-vus"></ul>
+        </div>
+        <div class="carte">
+          <h2>Où l’on s’arrête</h2>
+          <p class="discret">Le dernier écran de chaque session, avant de fermer l’app. S’arrêter sur l’Accueil ou après une traduction est normal ; beaucoup d’arrêts sur Bienvenue ou au milieu d’un réglage signalent un blocage.</p>
+          <ul class="liste barres" id="ecrans-derniers"></ul>
+        </div>
       </div>
     </section>
 

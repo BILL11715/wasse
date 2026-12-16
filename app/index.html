@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Installer Wassè</title>
+<meta property="og:title" content="Wassè : le fon et le français, à voix haute">
+<meta property="og:description" content="Parlez en français ou en fon : Wassè traduit et répond à voix haute. Gratuit sur iPhone et Android.">
+<meta property="og:image" content="https://bill11715.github.io/wasse/images/icone-192.png">
+<link rel="icon" href="../images/icone-192.png">
+<link rel="stylesheet" href="../style.css">
+<style>
+  .installer { max-width: 28rem; margin: 3rem auto; padding: 0 1.25rem; text-align: center; }
+  .installer img { width: 96px; height: 96px; border-radius: 22px; }
+  .boutons { display: grid; gap: .75rem; margin-top: 1.5rem; }
+  .boutons a { display: block; padding: .9rem 1rem; border-radius: 999px; background: #0f5c55; color: #fff;
+    text-decoration: none; font-weight: 600; }
+  .boutons a.second { background: transparent; color: #0f5c55; border: 2px solid #0f5c55; }
+</style>
+</head>
+<body>
+<main class="installer">
+  <img src="../images/icone-192.png" alt="Wassè">
+  <h1>Wassè</h1>
+  <p id="message">Le fon et le français, à voix haute. Ouverture de la bonne boutique…</p>
+  <div class="boutons" id="boutons" hidden>
+    <a id="ios" href="https://apps.apple.com/app/id6842383089">Télécharger sur l’App Store (iPhone)</a>
+    <a id="android" href="https://play.google.com/store/apps/details?id=bj.wasse.app">Télécharger sur Google Play (Android)</a>
+    <a class="second" href="../">Découvrir Wassè</a>
+  </div>
+</main>
+<script>
+(function () {
+  // Le lien d'installation unique de Wassè : https://bill11715.github.io/wasse/app/?src=<canal>.
+  // Il compte le clic (canal et plateforme seulement, aucun identifiant) puis ouvre la bonne fiche.
+  var SERVEUR = 'https://82-70-229-144.sslip.io';
+  var APP_STORE = 'https://apps.apple.com/app/id6842383089';
+  var params = new URLSearchParams(location.search);
+  var canal = (params.get('src') || 'direct').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24) || 'direct';
+  var ua = navigator.userAgent || '';
+  var ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var android = /Android/i.test(ua);
+  var plateforme = ios ? 'ios' : android ? 'android' : 'autre';
+  var PLAY = 'https://play.google.com/store/apps/details?id=bj.wasse.app&referrer=' +
+    encodeURIComponent('utm_source=' + canal + '&utm_medium=lien');
+  document.getElementById('android').href = PLAY;
+
+  var parti = false;
+  function partir() {
+    if (parti) return;
+    parti = true;
+    if (ios) location.replace(APP_STORE);
+    else if (android) location.replace(PLAY);
+  }
+  try {
+    var pixel = new Image();
+    pixel.onload = pixel.onerror = partir;
+    pixel.src = SERVEUR + '/lien-clic?src=' + encodeURIComponent(canal) + '&p=' + plateforme + '&t=' + Date.now();
+  } catch (e) { /* le compte est perdu, pas le lien */ }
+  if (ios || android) {
+    setTimeout(partir, 900); // serveur lent : on n'attend pas plus
+    setTimeout(function () {
+      document.getElementById('message').textContent = 'Si rien ne s’ouvre, choisissez votre téléphone :';
+      document.getElementById('boutons').hidden = false;
+    }, 2500);
+  } else {
+    document.getElementById('message').textContent = 'Wassè s’installe sur un téléphone. Choisissez le vôtre :';
+    document.getElementById('boutons').hidden = false;
+  }
+})();
+</script>
+</body>
+</html>

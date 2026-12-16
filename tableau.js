@@ -296,6 +296,177 @@ function montrerProblemes(corps, problemes, noms) {
   }
 }
 
+// --- Parcours : les chiffres pour décider, sur 30 jours (« parcours » de /tableau-de-bord/donnees) ----------------
+
+const NOMS_MODES = { conversation: 'Conversation', traduire: 'Traduire', message: 'Message vocal', ecrire: 'Écrire' };
+const NOMS_LANGUES = { fr: 'Français', fon: 'Fon', yor: 'Yoruba', ddn: 'Dendi', bba: 'Bariba', guw: 'Goun', ajg: 'Adja',
+  gej: 'Mina', fuf: 'Peul', tbz: 'Ditammari', inconnue: 'Inconnue' };
+const NOMS_ERREURS_TOUR = { injoignable: 'Serveur injoignable', rien_entendu: 'Rien entendu', audio_illisible: 'Audio illisible',
+  trop_long: 'Trop long', serveur: 'Erreur du serveur', inconnue: 'Erreur inconnue', micro_refuse: 'Micro refusé',
+  micro_indisponible: 'Micro indisponible', silence: 'Silence', annule: 'Annulé par la personne' };
+const NOMS_ECRANS = { '/': 'Accueil', '/bienvenue': 'Bienvenue (premier accueil)', '/conversation': 'Conversation',
+  '/traduire': 'Traduire', '/message': 'Message vocal', '/ecrire': 'Écrire', '/parler-ici': 'Parler',
+  '/phrases': 'Phrases', '/contribuer': 'Contribuer', '/profil': 'Profil', '/mon-profil': 'Mon profil',
+  '/langues': 'Langues', '/seance': 'Défi du jour', '/cadeaux': 'Cadeaux', '/ma-voix': 'Prêter sa voix',
+  '/mes-voix': 'Mes voix', '/guide': 'Guide', '/aide': 'Aide', '/compte': 'Compte' };
+
+const pourcent = (n, total) => (total ? `${Math.round((n / total) * 100)} %` : '–');
+const secondes = (ms) => (ms === null || ms === undefined ? '–'
+  : `${(ms / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} s`);
+
+/** Une ligne de liste avec sa jauge : part de 0 à 1 par rapport à la plus grande valeur. */
+function ligneJauge(texte, valeur, part) {
+  const el = li(texte, valeur);
+  const jauge = document.createElement('div');
+  jauge.className = 'jauge';
+  const plein = document.createElement('span');
+  plein.style.width = `${Math.max(0, Math.min(1, part)) * 100}%`;
+  jauge.append(plein);
+  el.append(jauge);
+  return el;
+}
+
+function listeJauges(liste, lignes, texte, valeur, detail) {
+  liste.replaceChildren();
+  if (!lignes.length) {
+    liste.append(li('Pas encore de données', ''));
+    return;
+  }
+  const max = Math.max(...lignes.map(valeur));
+  for (const l of lignes) liste.append(ligneJauge(texte(l), `${nombre(valeur(l))}${detail ? ` · ${detail(l)}` : ''}`, max ? valeur(l) / max : 0));
+}
+
+function ligneTableau(corps, cellules) {
+  const tr = document.createElement('tr');
+  for (const texte of cellules) {
+    const td = document.createElement('td');
+    td.textContent = texte;
+    tr.append(td);
+  }
+  corps.append(tr);
+}
+
+function montrerEntonnoir(e) {
+  const zone = $('entonnoir');
+  zone.replaceChildren();
+  const marches = [['Ouvrent l’app pour la première fois', e.ouvrent, null],
+    ['Terminent l’accueil', e.accueil, e.ouvrent], ['Réussissent une première traduction', e.traduction, e.accueil]];
+  for (const [texte, n, avant] of marches) {
+    const ligne = document.createElement('div');
+    ligne.className = 'marche';
+    const titre = document.createElement('span');
+    titre.textContent = texte;
+    const valeur = document.createElement('strong');
+    valeur.textContent = nombre(n);
+    const part = document.createElement('span');
+    part.className = 'discret';
+    part.textContent = avant === null ? 'téléphones' : `${pourcent(n, avant)} de la marche du dessus`;
+    const jauge = document.createElement('div');
+    jauge.className = 'jauge';
+    const plein = document.createElement('span');
+    plein.style.width = `${e.ouvrent ? (n / e.ouvrent) * 100 : 0}%`;
+    jauge.append(plein);
+    ligne.append(titre, valeur, part, jauge);
+    zone.append(ligne);
+  }
+}
+
+function montrerRetour(r) {
+  $('retour-total').replaceChildren(
+    chiffre('Revenus le lendemain (J1)', pourcent(r.j1.revenus, r.j1.mesurables),
+      `${nombre(r.j1.revenus)} sur ${nombre(r.j1.mesurables)} téléphones`),
+    chiffre('Revenus le 7e jour (J7)', pourcent(r.j7.revenus, r.j7.mesurables),
+      `${nombre(r.j7.revenus)} sur ${nombre(r.j7.mesurables)} téléphones`),
+  );
+  const corps = $('retour');
+  corps.replaceChildren();
+  if (!r.cohortes.length) ligneTableau(corps, ['Aucun nouveau téléphone ces 30 jours.', '', '', '']);
+  const revenus = (n, total) => (n === null ? '–' : `${nombre(n)} (${pourcent(n, total)})`);
+  for (const c of [...r.cohortes].reverse()) {
+    ligneTableau(corps, [etiquette(c.jour), nombre(c.nouveaux), revenus(c.j1, c.nouveaux), revenus(c.j7, c.nouveaux)]);
+  }
+}
+
+function montrerTemps(t) {
+  const tot = t.total;
+  $('temps-total').replaceChildren(
+    chiffre('Tout le tour, médiane', secondes(tot.duree_ms.mediane), `${nombre(tot.duree_ms.nombre)} tours mesurés`),
+    chiffre('Tout le tour, 90e centile', secondes(tot.duree_ms.p90), '9 tours sur 10 plus rapides'),
+    chiffre('Serveur, médiane', secondes(tot.temps_serveur_s.mediane === null ? null : tot.temps_serveur_s.mediane * 1000),
+      `${nombre(tot.temps_serveur_s.nombre)} tours mesurés`),
+    chiffre('Serveur, 90e centile', secondes(tot.temps_serveur_s.p90 === null ? null : tot.temps_serveur_s.p90 * 1000),
+      '9 tours sur 10 plus rapides'),
+  );
+  const vide = !tot.duree_ms.nombre && !tot.temps_serveur_s.nombre;
+  $('temps-vide').hidden = !vide;
+  $('g-temps-tour').hidden = vide;
+  if (vide) return;
+  const jours = derniersJours(JOURS_GRAPHES);
+  const parJour = new Map(t.par_jour.map((p) => [p.jour, p]));
+  const valeur = (champ, cle, facteur) => jours.map((j) => {
+    const v = parJour.get(j)?.[champ]?.[cle];
+    return v === null || v === undefined ? null : +(v * facteur).toFixed(2);
+  });
+  const ligne = (label, data, couleur, pointille) => ({ label, data, borderColor: couleur, backgroundColor: couleur,
+    borderDash: pointille ? [6, 4] : [], spanGaps: true });
+  dessiner('g-temps-tour', 'line', jours, [
+    ligne('Tout le tour, médiane', valeur('duree_ms', 'mediane', 1 / 1000), couleurs.lagune, false),
+    ligne('Tout le tour, 90e centile', valeur('duree_ms', 'p90', 1 / 1000), couleurs.lagune, true),
+    ligne('Serveur, médiane', valeur('temps_serveur_s', 'mediane', 1), couleurs.ocre, false),
+    ligne('Serveur, 90e centile', valeur('temps_serveur_s', 'p90', 1), couleurs.ocre, true),
+  ], { decimales: true });
+}
+
+function montrerParcours(p) {
+  montrerEntonnoir(p.entonnoir);
+  montrerRetour(p.retour);
+  listeJauges($('modes'), p.modes, (m) => NOMS_MODES[m.origine] || m.origine, (m) => m.tours,
+    (m) => `${nombre(m.telephones)} personnes`);
+  listeJauges($('langues-tours'), p.langues, (l) => NOMS_LANGUES[l.langue] || l.langue, (l) => l.tours,
+    (l) => `${nombre(l.telephones)} personnes`);
+  montrerTemps(p.temps);
+  const tours = p.modes.reduce((s, m) => s + m.tours, 0);
+  const essais = tours + p.erreurs_tour.reduce((s, e) => s + e.fois, 0);
+  const corps = $('erreurs-tour');
+  corps.replaceChildren();
+  if (!p.erreurs_tour.length) ligneTableau(corps, ['Aucune erreur de tour reçue.', '', '', '']);
+  for (const e of p.erreurs_tour) {
+    ligneTableau(corps, [NOMS_ERREURS_TOUR[e.type] || e.type, nombre(e.fois), nombre(e.telephones), pourcent(e.fois, essais)]);
+  }
+  listeJauges($('ecrans-vus'), p.ecrans.vus, (e) => NOMS_ECRANS[e.ecran] || e.ecran, (e) => e.vues,
+    (e) => `${nombre(e.telephones)} personnes`);
+  const sessions = p.ecrans.derniers.reduce((s, e) => s + e.sessions, 0);
+  listeJauges($('ecrans-derniers'), p.ecrans.derniers, (e) => NOMS_ECRANS[e.ecran] || e.ecran, (e) => e.sessions,
+    (e) => `${pourcent(e.sessions, sessions)} des sessions`);
+}
+
+/** Les clics sur le lien d'installation (/app/?src=<canal>), comptés par le serveur sous « lien:<canal>:<plateforme> ». */
+function montrerLiens(activite) {
+  const depuis = derniersJours(30)[0];
+  const parCanal = new Map();
+  for (const a of activite || []) {
+    if (!a.compteur.startsWith('lien:') || a.jour < depuis) continue;
+    const [, canal, plateforme] = a.compteur.split(':');
+    const c = parCanal.get(canal) || { canal, total: 0, ios: 0, android: 0, autre: 0 };
+    c.total += a.reussies;
+    c[plateforme in c ? plateforme : 'autre'] += a.reussies;
+    parCanal.set(canal, c);
+  }
+  const lignes = [...parCanal.values()].sort((x, y) => y.total - x.total);
+  listeJauges($('liens-canaux'), lignes, (c) => c.canal, (c) => c.total,
+    (c) => `${nombre(c.android)} Android · ${nombre(c.ios)} iPhone · ${nombre(c.autre)} ordinateur`);
+}
+
+async function chargerParcours() {
+  const d = await appel('/tableau-de-bord/donnees');
+  if (!d.parcours) {
+    annoncer('Mettez le serveur à jour pour voir le parcours.', 'ko');
+    return;
+  }
+  montrerParcours(d.parcours);
+  montrerLiens(d.activite);
+}
+
 // --- Appels au serveur (avec la clé, qui donne aussi les droits d'admin) -------------------------------
 
 class ErreurCle extends Error {}
@@ -829,7 +1000,7 @@ async function telecharger(chemin, nom, bouton) {
 
 // --- Navigation et chargement -------------------------------------------------------------------------------
 
-const PAGES = { vue: chargerVue, utilisateurs: chargerUtilisateurs, voix: chargerVoix, ambassadeurs: chargerAmbassadeurs,
+const PAGES = { vue: chargerVue, parcours: chargerParcours, utilisateurs: chargerUtilisateurs, voix: chargerVoix, ambassadeurs: chargerAmbassadeurs,
   messages: chargerMessages, 'mises-a-jour': chargerMisesAJour, cadeaux: chargerCadeaux, donnees: chargerDonnees, journal: chargerJournal };
 
 function pageCourante() {
