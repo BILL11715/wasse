@@ -2,185 +2,157 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0F6E6E">
 <title>Tableau de bord Wassè</title>
 <link rel="icon" href="../images/icone-192.png">
-<link rel="stylesheet" href="../tableau.css?v=7">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap">
+<link rel="stylesheet" href="../tableau.css?v=8">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
-<script src="../tableau.js?v=10" defer></script>
+<script src="../tableau.js?v=11" defer></script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-jour" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></symbol>
+    <symbol id="i-croissance" viewBox="0 0 24 24"><path d="M22 7l-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></symbol>
+    <symbol id="i-utilisateurs" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+    <symbol id="i-sante" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+    <symbol id="i-gerer" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="i-actualiser" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></symbol>
+  </defs>
+</svg>
+
 <header class="barre">
-  <div class="marque"><img src="../images/symbole.svg" alt="" width="32" height="32"><strong>Tableau de bord Wassè</strong></div>
+  <a class="marque" href="#aujourdhui"><img src="../images/symbole.svg" alt="" width="30" height="30"><span>Wassè<small>Tableau de bord</small></span></a>
   <div class="actions">
     <span id="maj" class="discret"></span>
-    <button id="actualiser" type="button">Actualiser</button>
-    <button id="oublier" type="button" class="secondaire">Changer la clé</button>
+    <button id="actualiser" type="button" class="rond" aria-label="Actualiser" title="Actualiser"><svg class="icone"><use href="#i-actualiser"/></svg></button>
+    <button id="oublier" type="button" class="secondaire petit cache-mobile">Changer la clé</button>
   </div>
 </header>
 
 <section id="ecran-cle" class="carte cle" hidden>
-  <h1>Entrez la clé du tableau</h1>
-  <p>Elle n’est demandée qu’une fois sur cet appareil. Elle reste dans ce navigateur et ne part que vers le serveur de Wassè. Elle donne les droits d’administrateur : ne la donnez à personne.</p>
+  <img src="../images/symbole.svg" alt="" width="56" height="56">
+  <h1>Tableau de bord Wassè</h1>
+  <p class="discret">Entrez la clé du tableau. Elle reste dans cet onglet et ne se donne à personne.</p>
   <form id="formulaire-cle">
     <input id="cle" type="password" autocomplete="current-password" placeholder="Clé du tableau" required minlength="32">
-    <button type="submit">Ouvrir le tableau</button>
+    <button type="submit">Ouvrir</button>
   </form>
   <p id="erreur-cle" class="erreur" hidden></p>
 </section>
 
 <div id="appli" class="appli" hidden>
   <nav class="menu" aria-label="Menu du tableau">
-    <a href="#vue" data-page="vue">Vue d’ensemble</a>
-    <a href="#parcours" data-page="parcours">Parcours</a>
-    <a href="#utilisateurs" data-page="utilisateurs">Utilisateurs</a>
-    <a href="#voix" data-page="voix">Voix à écouter</a>
-    <a href="#ambassadeurs" data-page="ambassadeurs">Ambassadeurs</a>
-    <a href="#messages" data-page="messages">Messages</a>
-    <a href="#mises-a-jour" data-page="mises-a-jour">Mises à jour</a>
-    <a href="#cadeaux" data-page="cadeaux">Cadeaux</a>
-    <a href="#donnees" data-page="donnees">Données</a>
-    <a href="#journal" data-page="journal">Journal</a>
+    <a href="#aujourdhui" data-page="aujourdhui"><svg class="icone"><use href="#i-jour"/></svg><span>Aujourd’hui</span></a>
+    <a href="#croissance" data-page="croissance"><svg class="icone"><use href="#i-croissance"/></svg><span>Croissance</span></a>
+    <a href="#utilisateurs" data-page="utilisateurs"><svg class="icone"><use href="#i-utilisateurs"/></svg><span>Utilisateurs</span></a>
+    <a href="#sante" data-page="sante"><svg class="icone"><use href="#i-sante"/></svg><span>Santé</span></a>
+    <a href="#gerer" data-page="gerer"><svg class="icone"><use href="#i-gerer"/></svg><span>Gérer</span><b class="pastille-nb" id="nb-gerer" hidden></b></a>
+    <div class="sous-menu">
+      <a href="#voix" data-page="voix">Voix à écouter</a>
+      <a href="#cadeaux" data-page="cadeaux">Cadeaux</a>
+      <a href="#ambassadeurs" data-page="ambassadeurs">Ambassadeurs</a>
+      <a href="#messages" data-page="messages">Messages</a>
+      <a href="#mises-a-jour" data-page="mises-a-jour">Mises à jour</a>
+      <a href="#donnees" data-page="donnees">Données</a>
+      <a href="#journal" data-page="journal">Journal</a>
+    </div>
   </nav>
 
-  <main>
-    <div id="message" class="message" hidden></div>
+  <main id="contenu">
+    <div id="message" class="message" role="status" hidden></div>
 
-    <!-- Vue d'ensemble -->
-    <section class="page" data-page="vue">
-      <div class="grille etat">
-        <div class="carte">
-          <h2>Serveur</h2>
-          <p class="grand" id="etat-serveur">…</p>
-          <p class="discret" id="detail-serveur"></p>
-        </div>
-        <div class="carte">
-          <h2>Disponibilité</h2>
-          <p class="grand" id="dispo-30">…</p>
-          <p class="discret" id="dispo-detail"></p>
-          <div class="bande" id="bande-dispo" aria-label="Disponibilité des 7 derniers jours"></div>
-        </div>
-        <div class="carte">
-          <h2>Modèles et disque</h2>
-          <ul class="liste" id="modeles"></ul>
-        </div>
+    <!-- Aujourd'hui : le résumé du jour en 5 secondes -->
+    <section class="page" data-page="aujourdhui">
+      <div class="salut">
+        <p class="date" id="date-du-jour"></p>
+        <h1 id="titre-jour">Bonjour</h1>
+        <p class="resume" id="resume-jour"></p>
       </div>
-      <div class="grille chiffres" id="chiffres"></div>
-      <div class="grille graphes">
-        <div class="carte large"><h2>Tours de traduction par jour</h2><canvas id="g-tours"></canvas></div>
-        <div class="carte"><h2>Temps moyen d’un tour (secondes)</h2><canvas id="g-temps"></canvas></div>
-        <div class="carte"><h2>Téléphones actifs par jour</h2><p class="discret">Seulement ceux qui ont accepté les statistiques.</p><canvas id="g-actifs"></canvas></div>
-        <div class="carte"><h2>Comptes créés par jour</h2><canvas id="g-comptes"></canvas></div>
-        <div class="carte"><h2>Notes « Juste » et « Faux »</h2><canvas id="g-notes"></canvas></div>
-      </div>
-      <div class="grille">
-        <div class="carte"><h2>Voix en fon</h2><ul class="liste" id="voix-resume"></ul></div>
-        <div class="carte"><h2>Téléphones</h2><ul class="liste" id="plateformes"></ul></div>
-        <div class="carte"><h2>Comment on se connecte</h2><p class="discret">Comptes reliés à chaque façon (un compte peut en avoir plusieurs).</p><ul class="liste" id="connexions"></ul></div>
-        <div class="carte"><h2>Versions de l’app en usage</h2><p class="discret">Téléphones vus en 30 jours, par numéro de construction.</p><ul class="liste" id="versions-usage"></ul></div>
-        <div class="carte">
-          <h2>Les stores et les outils</h2>
-          <ul class="liens">
-            <li><a href="https://play.google.com/console" target="_blank" rel="noopener">Google Play Console (installations, avis)</a></li>
-            <li><a href="https://appstoreconnect.apple.com/" target="_blank" rel="noopener">App Store Connect (installations, avis)</a></li>
-            <li><a href="https://expo.dev/accounts/bill11715/projects/wasse/builds" target="_blank" rel="noopener">Expo (versions de l’app)</a></li>
-            <li><a href="https://cloud.oracle.com/" target="_blank" rel="noopener">Oracle Cloud (machine du serveur)</a></li>
-            <li><a href="https://github.com/BILL11715/wasse/actions" target="_blank" rel="noopener">Robot de disponibilité (GitHub)</a></li>
-            <li><a href="../index.html">Site public de Wassè</a></li>
-          </ul>
-        </div>
+      <div class="tuiles" id="tuiles-jour"></div>
+      <p class="note">Flèche : 7 derniers jours comparés aux 7 d’avant. Téléphones : ceux qui acceptent les statistiques. Jours en UTC.</p>
+      <div class="carte">
+        <h2>À faire</h2>
+        <ul class="a-faire" id="a-faire"></ul>
       </div>
       <div class="carte">
-        <h2>Problèmes rencontrés (30 jours)</h2>
-        <p class="discret">Ce qui a échoué chez quelqu’un sans faire planter l’app : connexion Google ou Apple refusée, voix qui ne joue pas, phrase ou tour sans réponse. Envoyé seulement par les téléphones qui ont accepté les statistiques.</p>
-        <div class="defile"><table><thead><tr><th>Problème</th><th>Code</th><th>Téléphone</th><th>Fois</th><th>Personnes</th><th>Dernière fois</th></tr></thead><tbody id="problemes"></tbody></table></div>
+        <div class="titre-carte"><h2>Les 30 derniers jours</h2><span class="legende"><i class="pt lagune"></i>Traductions <i class="pt ocre"></i>Nouveaux téléphones</span></div>
+        <div class="graphe"><canvas id="g-tendance"></canvas></div>
       </div>
-      <div class="carte">
-        <h2>Derniers plantages de l’app</h2>
-        <p class="discret">Envoyés seulement par les téléphones qui ont accepté les statistiques.</p>
-        <div class="defile"><table><thead><tr><th>Quand</th><th>Écran</th><th>Message</th><th>Téléphone</th></tr></thead><tbody id="plantages"></tbody></table></div>
-      </div>
+      <a class="carte etat-serveur" href="#sante" id="etat-court"></a>
     </section>
 
-    <!-- Parcours : les chiffres pour décider, sur 30 jours -->
-    <section class="page" data-page="parcours" hidden>
-      <h1>Parcours des 30 derniers jours</h1>
-      <p class="discret">Seulement les téléphones qui ont accepté les statistiques d’utilisation : ceux qui refusent à l’accueil n’apparaissent jamais ici. Jours en heure UTC.</p>
+    <!-- Croissance : d'où viennent les gens, et s'ils restent -->
+    <section class="page" data-page="croissance" hidden>
+      <h1>Croissance</h1>
+      <p class="intro">Les 30 derniers jours : qui arrive, qui traduit, qui revient.</p>
+      <div class="tuiles petites" id="tuiles-croissance"></div>
       <div class="carte">
         <h2>De l’ouverture à la première traduction</h2>
-        <p class="discret">Les téléphones ouverts pour la première fois ces 30 jours, puis ceux d’entre eux qui ont terminé l’accueil, puis ceux qui ont réussi au moins une traduction. Le pourcentage compare à la marche du dessus : la marche qui perd le plus est celle à soigner d’abord.</p>
+        <p class="aide">La marche qui perd le plus est celle à soigner d’abord.</p>
         <div id="entonnoir" class="entonnoir"></div>
       </div>
       <div class="carte">
-        <h2>Clics sur le lien d’installation, par canal</h2>
-        <p class="discret">Le lien https://bill11715.github.io/wasse/app/?src=canal (partages depuis l’app, campagnes) : combien de fois il a été ouvert ces 30 jours, et sur quel appareil. Donnez un canal différent à chaque campagne (par exemple ?src=tiktok) pour voir laquelle amène du monde.</p>
+        <h2>Liens d’installation par canal</h2>
+        <p class="aide">Un canal par campagne pour savoir laquelle amène du monde.</p>
         <ul class="liste barres" id="liens-canaux"></ul>
+        <form id="formulaire-lien" class="createur-lien">
+          <input id="canal" placeholder="Nom du canal, ex. tiktok" maxlength="40" aria-label="Nom du canal">
+          <button type="submit" class="secondaire">Créer le lien</button>
+        </form>
+        <p id="lien-cree" class="lien-cree" hidden></p>
       </div>
-      <div class="carte">
-        <h2>Ceux qui reviennent</h2>
-        <p class="discret">Pour chaque jour de première ouverture : combien de ces téléphones reviennent le lendemain (J1) et le septième jour (J7). Un tiret : ce jour n’est pas encore fini. Avec moins de 10 téléphones par jour, regardez surtout le total.</p>
-        <div class="grille chiffres" id="retour-total"></div>
-        <div class="defile haut"><table><thead><tr><th>Première ouverture</th><th>Nouveaux téléphones</th><th>Revenus J1</th><th>Revenus J7</th></tr></thead><tbody id="retour"></tbody></table></div>
+      <div class="grille deux">
+        <div class="carte"><h2>Traductions par mode</h2><ul class="liste barres" id="modes"></ul></div>
+        <div class="carte"><h2>Langue parlée</h2><ul class="liste barres" id="langues-tours"></ul></div>
       </div>
-      <div class="grille">
-        <div class="carte">
-          <h2>Tours traduits par mode</h2>
-          <p class="discret">Les modes que l’on utilise vraiment. « Personnes » : téléphones différents. Un mode peu utilisé est à rendre plus visible ou à retirer.</p>
-          <ul class="liste barres" id="modes"></ul>
-        </div>
-        <div class="carte">
-          <h2>Tours traduits par langue parlée</h2>
-          <p class="discret">La langue dans laquelle la personne a parlé ou écrit avant la traduction.</p>
-          <ul class="liste barres" id="langues-tours"></ul>
-        </div>
+      <div class="grille trois">
+        <div class="carte"><h2>Téléphones</h2><ul class="liste" id="plateformes"></ul></div>
+        <div class="carte"><h2>Connexion aux comptes</h2><ul class="liste" id="connexions"></ul></div>
+        <div class="carte"><h2>Note de fin de conversation</h2><p class="gros" id="note-fin">–</p><p class="aide" id="note-fin-detail"></p></div>
       </div>
-      <div class="carte">
-        <h2>Temps d’une traduction vu par la personne</h2>
-        <p class="discret">Par jour, la médiane (la moitié des tours sont plus rapides) et le 90e centile (9 tours sur 10 sont plus rapides). « Tout le tour » est mesuré sur le téléphone, réseau compris ; « serveur » est le seul calcul du serveur. Un grand écart entre les deux veut dire que le réseau ou le téléphone ralentit.</p>
-        <div class="grille chiffres" id="temps-total"></div>
-        <canvas id="g-temps-tour"></canvas>
-        <p class="discret" id="temps-vide" hidden>Pas encore de mesure : seules les versions récentes de l’app envoient ce temps.</p>
-      </div>
-      <div class="grille">
-        <div class="carte">
-          <h2>Erreurs de tour par type</h2>
-          <p class="discret">Pourquoi un tour n’a pas abouti. « Annulé » est un choix de la personne, pas une panne ; « silence » ou « rien entendu » parlent du micro ou de la façon de parler ; « injoignable » ou « serveur » parlent du réseau ou du serveur.</p>
-          <div class="defile"><table><thead><tr><th>Type</th><th>Fois</th><th>Personnes</th><th>Part des tours</th></tr></thead><tbody id="erreurs-tour"></tbody></table></div>
+      <details class="carte plus">
+        <summary>Pour aller plus loin</summary>
+        <h3>Retour jour par jour</h3>
+        <p class="aide">J1 : revenus le lendemain. J7 : le 7e jour. Tiret : pas encore mesurable.</p>
+        <div class="enveloppe-table defile haut"><table class="table-cartes"><thead><tr><th>Première ouverture</th><th>Nouveaux</th><th>J1</th><th>J7</th></tr></thead><tbody id="retour"></tbody></table></div>
+        <div class="grille deux">
+          <div><h3>Écrans les plus vus</h3><ul class="liste barres" id="ecrans-vus"></ul></div>
+          <div><h3>Où l’on ferme l’app</h3><p class="aide">Beaucoup d’arrêts sur Bienvenue signalent un blocage.</p><ul class="liste barres" id="ecrans-derniers"></ul></div>
         </div>
-        <div class="carte">
-          <h2>Écrans les plus vus</h2>
-          <p class="discret">Combien de fois chaque écran s’est affiché, et sur combien de téléphones.</p>
-          <ul class="liste barres" id="ecrans-vus"></ul>
-        </div>
-        <div class="carte">
-          <h2>Où l’on s’arrête</h2>
-          <p class="discret">Le dernier écran de chaque session, avant de fermer l’app. S’arrêter sur l’Accueil ou après une traduction est normal ; beaucoup d’arrêts sur Bienvenue ou au milieu d’un réglage signalent un blocage.</p>
-          <ul class="liste barres" id="ecrans-derniers"></ul>
-        </div>
-      </div>
+      </details>
     </section>
 
     <!-- Utilisateurs -->
     <section class="page" data-page="utilisateurs" hidden>
       <div class="entete-page">
-        <h1>Utilisateurs <span class="compteur" id="nb-comptes"></span></h1>
-        <button id="telecharger-comptes" type="button" class="secondaire">Télécharger en CSV</button>
+        <h1>Utilisateurs</h1>
+        <button id="telecharger-comptes" type="button" class="secondaire petit">Exporter en CSV</button>
       </div>
-      <div class="grille chiffres" id="chiffres-comptes"></div>
-      <div class="ligne-form outils-table">
-        <input id="filtre-comptes" class="large" type="search" placeholder="Chercher un pseudo, un nom, un e-mail ou une commune" aria-label="Chercher un compte">
+      <p class="intro">Les personnes qui ont créé un compte. Mot de passe et téléphone jamais montrés.</p>
+      <div class="tuiles petites" id="chiffres-comptes"></div>
+      <div class="carte repartition" id="repartition-connexions"></div>
+      <div class="outils-table">
+        <input id="filtre-comptes" type="search" placeholder="Chercher : pseudo, nom, e-mail, commune" aria-label="Chercher un compte">
         <select id="filtre-connexion" aria-label="Façon de se connecter">
-          <option value="">Toutes les façons de se connecter</option>
+          <option value="">Toutes les connexions</option>
           <option value="google">Google</option>
           <option value="apple">Apple</option>
           <option value="email">E-mail + mot de passe</option>
           <option value="secours">Code de secours seul</option>
         </select>
+        <div class="tri">
+          <select id="tri-comptes" aria-label="Trier par"></select>
+          <button id="sens-comptes" type="button" class="secondaire rond" aria-label="Inverser le tri" title="Inverser le tri">↓</button>
+        </div>
       </div>
-      <p class="discret">Les personnes qui ont créé un compte. Celles qui traduisent sans compte n’apparaissent pas ici (voir « Installations suivies » dans la vue d’ensemble). Les mots de passe ne sont jamais montrés ni téléchargés : seulement s’il y en a un. Le numéro de téléphone n’est jamais affiché ici. Cliquez sur un titre de colonne pour trier.</p>
-      <div class="carte defile"><table class="table-admin"><thead><tr id="entetes-comptes"></tr></thead><tbody id="comptes"></tbody></table></div>
+      <div class="enveloppe-table carte defile"><table class="table-admin table-cartes" id="table-comptes"><thead><tr id="entetes-comptes"></tr></thead><tbody id="comptes"></tbody></table></div>
       <div class="pagination">
         <span id="position-comptes" class="discret"></span>
         <div class="boutons">
@@ -191,14 +163,72 @@
               <option value="50">50</option>
             </select>
           </label>
-          <button id="precedent-comptes" type="button" class="petit secondaire">Précédent</button>
-          <button id="suivant-comptes" type="button" class="petit secondaire">Suivant</button>
+          <button id="precedent-comptes" type="button" class="petit secondaire" aria-label="Page précédente">‹ Précédent</button>
+          <button id="suivant-comptes" type="button" class="petit secondaire" aria-label="Page suivante">Suivant ›</button>
         </div>
       </div>
     </section>
 
+    <!-- Santé : le serveur et la qualité vue par les gens -->
+    <section class="page" data-page="sante" hidden>
+      <h1>Santé</h1>
+      <p class="intro">Le serveur, la vitesse et ce qui échoue chez les gens.</p>
+      <div class="tuiles petites" id="tuiles-sante"></div>
+      <div class="carte">
+        <div class="titre-carte"><h2>Disponibilité sur 7 jours</h2><span class="aide" id="dispo-detail"></span></div>
+        <div class="bande" id="bande-dispo" aria-label="Disponibilité des 7 derniers jours, par tranches de 6 heures"></div>
+        <ul class="liste colonnes" id="modeles"></ul>
+      </div>
+      <div class="carte">
+        <div class="titre-carte"><h2>Temps d’une traduction</h2><span class="legende"><i class="pt lagune"></i>Tout le tour <i class="pt ocre"></i>Serveur seul</span></div>
+        <p class="aide">Trait plein : la moitié des tours sont plus rapides. Pointillé : 9 sur 10.</p>
+        <div class="graphe"><canvas id="g-temps-tour"></canvas></div>
+        <p class="aide" id="temps-vide" hidden>Pas encore de mesure.</p>
+      </div>
+      <div class="grille deux">
+        <div class="carte">
+          <h2>Pourquoi un tour échoue</h2>
+          <p class="aide">« Annulé » est un choix de la personne, pas une panne.</p>
+          <div class="enveloppe-table"><table class="table-cartes"><thead><tr><th>Type</th><th>Fois</th><th>Personnes</th><th>Part</th></tr></thead><tbody id="erreurs-tour"></tbody></table></div>
+        </div>
+        <div class="carte">
+          <div class="titre-carte"><h2>Notes « Juste » et « Faux »</h2><span class="legende"><i class="pt vert"></i>Juste <i class="pt rouge"></i>Faux</span></div>
+          <div class="graphe"><canvas id="g-notes"></canvas></div>
+        </div>
+      </div>
+      <div class="carte">
+        <h2>Problèmes rencontrés (30 jours)</h2>
+        <p class="aide">Ce qui a échoué sans faire planter l’app.</p>
+        <div class="enveloppe-table defile"><table class="table-cartes"><thead><tr><th>Problème</th><th>Code</th><th>Téléphone</th><th>Fois</th><th>Personnes</th><th>Dernière fois</th></tr></thead><tbody id="problemes"></tbody></table></div>
+      </div>
+      <div class="carte">
+        <h2>Derniers plantages</h2>
+        <div class="enveloppe-table defile"><table class="table-cartes"><thead><tr><th>Quand</th><th>Écran</th><th>Message</th><th>Téléphone</th></tr></thead><tbody id="plantages"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- Gérer : les outils d'administration -->
+    <section class="page" data-page="gerer" hidden>
+      <h1>Gérer</h1>
+      <p class="intro">Les décisions à prendre et les réglages de l’app.</p>
+      <div class="outils" id="outils"></div>
+      <div class="carte">
+        <h2>Liens utiles</h2>
+        <ul class="liens">
+          <li><a href="https://play.google.com/console" target="_blank" rel="noopener">Google Play Console</a><span>installations, avis</span></li>
+          <li><a href="https://appstoreconnect.apple.com/" target="_blank" rel="noopener">App Store Connect</a><span>installations, avis</span></li>
+          <li><a href="https://expo.dev/accounts/bill11715/projects/wasse/builds" target="_blank" rel="noopener">Expo</a><span>versions de l’app</span></li>
+          <li><a href="https://cloud.oracle.com/" target="_blank" rel="noopener">Oracle Cloud</a><span>machine du serveur</span></li>
+          <li><a href="https://github.com/BILL11715/wasse/actions" target="_blank" rel="noopener">Robot de disponibilité</a><span>GitHub</span></li>
+          <li><a href="../index.html">Site public de Wassè</a><span>bill11715.github.io/wasse</span></li>
+        </ul>
+      </div>
+      <button id="oublier-2" type="button" class="secondaire">Changer la clé du tableau</button>
+    </section>
+
     <!-- Voix -->
     <section class="page" data-page="voix" hidden>
+      <a class="retour" href="#gerer">‹ Gérer</a>
       <div class="entete-page">
         <h1>Voix prêtées</h1>
         <select id="filtre-voix" aria-label="Quelles voix montrer">
@@ -208,18 +238,34 @@
           <option value="">Toutes</option>
         </select>
       </div>
-      <p class="discret">Écoutez chaque voix, vérifiez que le fon correspond à la phrase, puis validez ou refusez. Chaque décision est notée au journal et peut être annulée.</p>
+      <p class="intro">Écoutez, vérifiez que le fon dit la phrase, puis validez ou refusez. Tout s’annule au Journal.</p>
       <div id="liste-voix" class="liste-cartes"></div>
+    </section>
+
+    <!-- Cadeaux -->
+    <section class="page" data-page="cadeaux" hidden>
+      <a class="retour" href="#gerer">‹ Gérer</a>
+      <h1>Cadeaux</h1>
+      <div class="carte">
+        <form id="formulaire-reglages" class="ligne-form">
+          <label class="case"><input id="cadeaux-ouverts" type="checkbox"> Cadeaux ouverts</label>
+          <label>Budget du mois (F) <input id="budget" type="number" min="0" step="100"></label>
+          <button type="submit">Enregistrer</button>
+        </form>
+        <p class="aide" id="depense"></p>
+      </div>
+      <div id="liste-cadeaux" class="liste-cartes"></div>
     </section>
 
     <!-- Ambassadeurs -->
     <section class="page" data-page="ambassadeurs" hidden>
-      <h1>Ambassadeurs et rôles</h1>
+      <a class="retour" href="#gerer">‹ Gérer</a>
+      <h1>Ambassadeurs</h1>
       <div class="carte">
         <h2>Nommer un ambassadeur</h2>
-        <p class="discret">La personne doit avoir créé un compte dans Wassè. Vous obtenez un code : envoyez-le-lui, elle le tape dans l’app (appui long sur le numéro de version, en bas de Profil, puis « Activer mes droits »).</p>
+        <p class="aide">Il faut un compte Wassè. Le code se tape dans Profil, appui long sur la version.</p>
         <form id="formulaire-ambassadeur" class="ligne-form">
-          <input id="pseudo-ambassadeur" placeholder="Pseudo exact" required maxlength="60">
+          <input id="pseudo-ambassadeur" placeholder="Pseudo exact" required maxlength="60" class="large">
           <select id="niveau-ambassadeur" aria-label="Niveau">
             <option value="1">Niveau 1 (écoute)</option>
             <option value="2">Niveau 2 (écoute et tranche)</option>
@@ -228,16 +274,16 @@
         </form>
         <p id="code-ambassadeur" class="code" hidden></p>
       </div>
-      <div class="carte defile"><table><thead><tr><th>Pseudo</th><th>Commune</th><th>Rôle</th><th>État</th><th>Avis</th><th>Accord</th><th>Dernière activité</th><th>Actions</th></tr></thead><tbody id="personnes"></tbody></table></div>
+      <div class="enveloppe-table carte defile"><table class="table-cartes"><thead><tr><th>Pseudo</th><th>Commune</th><th>Rôle</th><th>État</th><th>Avis</th><th>Accord</th><th>Dernière activité</th><th>Actions</th></tr></thead><tbody id="personnes"></tbody></table></div>
     </section>
 
     <!-- Messages (notifications) -->
     <section class="page" data-page="messages" hidden>
+      <a class="retour" href="#gerer">‹ Gérer</a>
       <h1>Messages</h1>
       <div class="carte">
         <h2>Écrire un message</h2>
-        <p class="discret">Il arrive comme une notification sur les téléphones qui ont dit oui aux messages de Wassè. Pas de
-          limite : chaque message part, même plusieurs le même jour. Tutoyer, rester taquin et gentil, jamais de tiret « — ».</p>
+        <p class="aide">Une notification sur les téléphones qui l’acceptent. Tutoyer, rester gentil, pas de tiret long.</p>
         <form id="formulaire-message" class="pile-form">
           <div class="ligne-form">
             <label>À qui
@@ -289,47 +335,39 @@
           </div>
         </form>
       </div>
-      <div class="carte defile">
-        <h2>Messages envoyés</h2>
-        <table><thead><tr><th>Quand</th><th>Message</th><th>Visés</th><th>Envoyés</th><th>Ouverts</th><th>Taux</th></tr></thead>
-          <tbody id="campagnes"></tbody></table>
-      </div>
       <div class="carte">
-        <h2>Phrases drôles des messages automatiques</h2>
-        <p class="discret">Le téléphone les choisit tout seul selon le moment. « Ouvertes » : combien de fois chacune a fait
-          revenir quelqu’un ces 30 derniers jours. Gardez celles qui marchent. {serie} et {points} sont remplacés.</p>
+        <h2>Messages envoyés</h2>
+        <div class="enveloppe-table defile"><table class="table-cartes"><thead><tr><th>Quand</th><th>Message</th><th>Visés</th><th>Envoyés</th><th>Ouverts</th><th>Taux</th></tr></thead>
+          <tbody id="campagnes"></tbody></table></div>
+      </div>
+      <details class="carte plus">
+        <summary>Phrases des messages automatiques</summary>
+        <p class="aide">Le téléphone les choisit seul. « Ouvertes » : retours en 30 jours. {serie} et {points} sont remplacés.</p>
         <form id="formulaire-phrase" class="ligne-form">
           <select id="phrase-categorie" aria-label="Moment"></select>
           <input id="phrase-titre" maxlength="60" required placeholder="Titre">
           <input id="phrase-texte" maxlength="180" required placeholder="Texte" class="large">
           <button type="submit">Ajouter</button>
         </form>
-        <div class="defile"><table><thead><tr><th>Moment</th><th>Titre</th><th>Texte</th><th>Ouvertes</th><th></th></tr></thead>
+        <div class="enveloppe-table defile"><table class="table-cartes"><thead><tr><th>Moment</th><th>Titre</th><th>Texte</th><th>Ouvertes</th><th>Actions</th></tr></thead>
           <tbody id="phrases-messages"></tbody></table></div>
-      </div>
+      </details>
     </section>
 
-    <!-- Cadeaux -->
     <!-- Mises à jour de l'app (invitation ou blocage, comme WhatsApp) -->
     <section class="page" data-page="mises-a-jour" hidden>
+      <a class="retour" href="#gerer">‹ Gérer</a>
       <h1>Mises à jour de l’app</h1>
       <div class="carte">
-        <h2>Imposer ou conseiller une version</h2>
-        <p class="discret">Les versions se comptent par <strong>numéro de construction</strong> (versionCode sur Android,
-          buildNumber sur iPhone), celui qui augmente à chaque envoi aux stores. 0 veut dire « rien ».</p>
-        <ul class="discret">
-          <li><strong>Dernière version</strong> : en dessous, l’app invite à mettre à jour, avec « Pas maintenant ».</li>
-          <li><strong>Version minimale</strong> : en dessous, l’app est <strong>bloquée</strong> sur « Mettre à jour ».
-            Ne la monter qu’une fois la nouvelle version <strong>publiée sur le store</strong>, sinon les gens seraient
-            bloqués sans rien pouvoir installer.</li>
-          <li>Seules les versions qui savent lire ce réglage obéissent (pas la toute première version).</li>
+        <p class="aide">Numéro de construction (versionCode, buildNumber). 0 : rien.</p>
+        <ul class="regles">
+          <li><strong>Dernière</strong> : en dessous, l’app invite à mettre à jour.</li>
+          <li><strong>Minimale</strong> : en dessous, l’app est <strong>bloquée</strong>. Seulement une fois la version publiée sur le store.</li>
         </ul>
         <form id="formulaire-versions" class="pile-form">
-          <div class="ligne-form">
+          <div class="versions">
             <label>Android : dernière<input id="v-android-derniere" type="number" min="0" step="1" required></label>
             <label>Android : minimale<input id="v-android-minimum" type="number" min="0" step="1" required></label>
-          </div>
-          <div class="ligne-form">
             <label>iPhone : dernière<input id="v-ios-derniere" type="number" min="0" step="1" required></label>
             <label>iPhone : minimale<input id="v-ios-minimum" type="number" min="0" step="1" required></label>
           </div>
@@ -339,47 +377,33 @@
       <div class="carte"><h2>Versions en usage (30 jours)</h2><ul class="liste" id="versions-usage-maj"></ul></div>
     </section>
 
-    <section class="page" data-page="cadeaux" hidden>
-      <h1>Cadeaux</h1>
-      <div class="carte">
-        <h2>Réglages</h2>
-        <form id="formulaire-reglages" class="ligne-form">
-          <label class="case"><input id="cadeaux-ouverts" type="checkbox"> Cadeaux ouverts</label>
-          <label>Budget du mois (F) <input id="budget" type="number" min="0" step="100"></label>
-          <button type="submit">Enregistrer</button>
-        </form>
-        <p class="discret" id="depense"></p>
-      </div>
-      <div id="liste-cadeaux" class="liste-cartes"></div>
-    </section>
-
     <!-- Données -->
     <section class="page" data-page="donnees" hidden>
+      <a class="retour" href="#gerer">‹ Gérer</a>
       <h1>Données</h1>
-      <p class="discret">Ces deux fichiers servent à rendre le traducteur meilleur. Les notes « Juste » et les voix validées
-        deviennent des exemples d’entraînement : téléchargez-les, déposez-les sur Kaggle, puis cliquez sur Lancer
-        (voir reentrainement/LISEZMOI_retour.md). Ils ne contiennent ni pseudo, ni compte, ni numéro, ni commune.</p>
-      <div class="grille">
+      <p class="intro">Pour réentraîner le traducteur (voir reentrainement/LISEZMOI_retour.md). Sans pseudo, compte, numéro ni commune.</p>
+      <div class="grille deux">
         <div class="carte chiffre">
           <h2>Notes « Juste » et « Faux »</h2>
           <p class="valeur" id="donnees-notes">…</p>
-          <p class="sous" id="donnees-justes"></p>
-          <div class="boutons"><button type="button" id="telecharger-notes">Télécharger les notes (CSV)</button></div>
+          <p class="aide" id="donnees-justes"></p>
+          <div class="boutons"><button type="button" id="telecharger-notes">Télécharger (CSV)</button></div>
         </div>
         <div class="carte chiffre">
           <h2>Voix validées</h2>
           <p class="valeur" id="donnees-voix">…</p>
-          <p class="sous">Validées ou variantes, avec la phrase, le texte fon et le chemin du son sur le serveur.</p>
-          <div class="boutons"><button type="button" id="telecharger-voix">Télécharger les voix (CSV)</button></div>
+          <p class="aide">Avec la phrase, le fon et le chemin du son.</p>
+          <div class="boutons"><button type="button" id="telecharger-voix">Télécharger (CSV)</button></div>
         </div>
       </div>
     </section>
 
     <!-- Journal -->
     <section class="page" data-page="journal" hidden>
+      <a class="retour" href="#gerer">‹ Gérer</a>
       <h1>Journal des décisions</h1>
-      <p class="discret">Toutes les décisions sur les voix, les rôles et les cadeaux. « Annuler » remet les choses comme avant.</p>
-      <div class="carte defile"><table><thead><tr><th>Quand</th><th>Qui</th><th>Action</th><th>Détail</th><th></th></tr></thead><tbody id="journal"></tbody></table></div>
+      <p class="intro">Voix, rôles et cadeaux. « Annuler » remet les choses comme avant.</p>
+      <div class="enveloppe-table carte defile"><table class="table-cartes"><thead><tr><th>Action</th><th>Quand</th><th>Qui</th><th>Détail</th><th></th></tr></thead><tbody id="journal"></tbody></table></div>
     </section>
   </main>
 </div>

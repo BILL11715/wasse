@@ -8,3 +8,5 @@ Le site public de Wassè (https://bill11715.github.io/wasse/), servi gratuitemen
 
 Ce dépôt est construit par `site/construire.py` du dépôt de l’app : ne pas modifier les pages ici à la main.
 Aucune donnée n’est dans ce dépôt : les chiffres du tableau viennent du serveur, seulement avec la clé.
+
+Pour regarder le tableau de bord en local avec des chiffres inventés (sans serveur ni clé) : `python site/apercu_tableau.py`, puis http://localhost:8765/tableau-de-bord/ (les données factices sont dans `site/tableau-factice.js`, jamais publié).
