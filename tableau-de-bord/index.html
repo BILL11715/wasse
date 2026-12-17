@@ -11,9 +11,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap">
-<link rel="stylesheet" href="../tableau.css?v=8">
+<link rel="stylesheet" href="../tableau.css?v=9">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
-<script src="../tableau.js?v=11" defer></script>
+<script src="../tableau.js?v=12" defer></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -57,8 +57,10 @@
     <div class="sous-menu">
       <a href="#voix" data-page="voix">Voix à écouter</a>
       <a href="#cadeaux" data-page="cadeaux">Cadeaux</a>
+      <a href="#interpretes" data-page="interpretes">Interprètes</a>
       <a href="#ambassadeurs" data-page="ambassadeurs">Ambassadeurs</a>
       <a href="#messages" data-page="messages">Messages</a>
+      <a href="#actualites" data-page="actualites">Actualités</a>
       <a href="#mises-a-jour" data-page="mises-a-jour">Mises à jour</a>
       <a href="#donnees" data-page="donnees">Données</a>
       <a href="#journal" data-page="journal">Journal</a>
@@ -116,6 +118,12 @@
         <div class="carte"><h2>Téléphones</h2><ul class="liste" id="plateformes"></ul></div>
         <div class="carte"><h2>Connexion aux comptes</h2><ul class="liste" id="connexions"></ul></div>
         <div class="carte"><h2>Note de fin de conversation</h2><p class="gros" id="note-fin">–</p><p class="aide" id="note-fin-detail"></p></div>
+      </div>
+      <div class="carte">
+        <h2>Bandeaux « à découvrir » et actualités</h2>
+        <p class="aide">30 jours. Utilisé : bouton principal touché. Fermé : ✕ ou glissé vers le bas.</p>
+        <ul class="liste barres" id="bandeaux"></ul>
+        <p class="aide" id="actualites-suivi"></p>
       </div>
       <details class="carte plus">
         <summary>Pour aller plus loin</summary>
@@ -325,6 +333,7 @@
               <option value="/ma-voix">Prêter sa voix</option>
             </select>
           </label>
+          <label class="case"><input id="msg-actualite" type="checkbox"> Ajouter aussi aux actualités</label>
           <div class="apercu" aria-label="Aperçu de la notification">
             <img src="../images/icone-192.png" alt="" width="36" height="36">
             <div><strong id="apercu-titre">Titre</strong><span id="apercu-texte">Texte du message</span></div>
@@ -352,6 +361,69 @@
         <div class="enveloppe-table defile"><table class="table-cartes"><thead><tr><th>Moment</th><th>Titre</th><th>Texte</th><th>Ouvertes</th><th>Actions</th></tr></thead>
           <tbody id="phrases-messages"></tbody></table></div>
       </details>
+    </section>
+
+    <!-- Actualités (cloche de l'Accueil dans l'app) -->
+    <section class="page" data-page="actualites" hidden>
+      <a class="retour" href="#gerer">‹ Gérer</a>
+      <div class="entete-page">
+        <h1>Actualités</h1>
+        <button id="nouvelle-actualite" type="button">+ Nouvelle actualité</button>
+      </div>
+      <p class="intro">Ce que l’app montre sous la cloche de l’Accueil. L’épinglée reste en haut.</p>
+      <div class="carte" id="carte-form-actualite" hidden>
+        <h2 id="titre-form-actualite">Nouvelle actualité</h2>
+        <form id="formulaire-actualite" class="form-actualite">
+          <div class="pile-form">
+            <label>Titre <span class="discret" id="act-compte-titre">0/60</span>
+              <input id="act-titre" maxlength="60" required placeholder="Besoin d’un interprète ?"></label>
+            <label>Texte <span class="discret" id="act-compte-texte">0/280</span>
+              <textarea id="act-texte" maxlength="280" rows="3" required placeholder="Deux phrases au plus."></textarea></label>
+            <label>Bouton
+              <select id="act-action">
+                <option value="">Pas de bouton</option>
+                <option value="demande_interprete">Demander un interprète</option>
+                <option value="devenir_interprete">Devenir interprète</option>
+                <option value="partager">Partager Wassè</option>
+                <option value="communaute">Communauté WhatsApp</option>
+                <option value="lien">Ouvrir un lien (https)</option>
+              </select>
+            </label>
+            <label id="act-libelle-champ" hidden>Texte du bouton
+              <input id="act-libelle" maxlength="30" placeholder="Faire une demande"></label>
+            <label id="act-url-champ" hidden>Lien
+              <input id="act-url" type="url" maxlength="300" placeholder="https://" inputmode="url"></label>
+            <label class="case"><input id="act-epinglee" type="checkbox"> Épingler en haut</label>
+          </div>
+          <div class="apercu-tel" aria-label="Aperçu sur le téléphone">
+            <span class="discret">Sur le téléphone</span>
+            <div class="ecran-tel"><div id="act-apercu"></div></div>
+          </div>
+          <div class="boutons">
+            <button type="submit" id="act-enregistrer">Publier</button>
+            <button type="button" class="secondaire" id="act-annuler">Annuler</button>
+          </div>
+        </form>
+      </div>
+      <div id="liste-actualites" class="liste-cartes"></div>
+    </section>
+
+    <!-- Interprètes humains : demandes et candidatures, mises en relation à la main -->
+    <section class="page" data-page="interpretes" hidden>
+      <a class="retour" href="#gerer">‹ Gérer</a>
+      <h1>Interprètes</h1>
+      <p class="intro">Mise en relation à la main, sur WhatsApp. Pas de paiement dans l’app.</p>
+      <div class="onglets" role="tablist" aria-label="Demandes ou candidatures">
+        <button type="button" role="tab" id="onglet-demandes" data-sorte="demandes" aria-selected="true">Demandes <b class="nb-onglet" hidden></b></button>
+        <button type="button" role="tab" id="onglet-candidatures" data-sorte="candidatures" aria-selected="false">Candidatures <b class="nb-onglet" hidden></b></button>
+      </div>
+      <select id="filtre-interpretes" aria-label="Quelles fiches montrer">
+        <option value="a_traiter">Nouvelles et en cours</option>
+        <option value="traitee">Traitées</option>
+        <option value="refusee">Refusées</option>
+        <option value="">Toutes</option>
+      </select>
+      <div id="liste-interpretes" class="liste-cartes"></div>
     </section>
 
     <!-- Mises à jour de l'app (invitation ou blocage, comme WhatsApp) -->

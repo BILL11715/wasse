@@ -342,9 +342,10 @@ function seriesDuJour(d, jours) {
 
 const voixEnAttente = (d) => (d.voix ? (d.voix.a_ecouter || 0) + (d.voix.a_trancher || 0) : 0);
 const cadeauxEnAttente = (d) => d.voix?.cadeaux_en_attente || 0;
+const interpretesEnAttente = (d) => (d.interpretes?.demandes || 0) + (d.interpretes?.candidatures || 0);
 
 function majCompteurGerer(d) {
-  const n = voixEnAttente(d) + cadeauxEnAttente(d);
+  const n = voixEnAttente(d) + cadeauxEnAttente(d) + interpretesEnAttente(d);
   $('nb-gerer').hidden = !n;
   $('nb-gerer').textContent = n > 99 ? '99+' : String(n);
 }
@@ -368,6 +369,10 @@ function choses(d, dispo) {
   if (voix) liste.push({ nb: voix, texte: voix > 1 ? 'Voix à écouter' : 'Voix à écouter', detail: d.voix.a_trancher ? `dont ${nombre(d.voix.a_trancher)} à trancher` : 'valider ou refuser', lien: '#voix' });
   const cadeaux = cadeauxEnAttente(d);
   if (cadeaux) liste.push({ nb: cadeaux, texte: cadeaux > 1 ? 'Demandes de cadeau en attente' : 'Demande de cadeau en attente', detail: 'valider, puis envoyer la recharge', lien: '#cadeaux' });
+  const demandes = d.interpretes?.demandes || 0;
+  if (demandes) liste.push({ nb: demandes, texte: demandes > 1 ? 'Demandes d’interprète' : 'Demande d’interprète', detail: 'recontacter sur WhatsApp', lien: '#interpretes' });
+  const candidatures = d.interpretes?.candidatures || 0;
+  if (candidatures) liste.push({ nb: candidatures, texte: candidatures > 1 ? 'Candidatures d’interprète' : 'Candidature d’interprète', detail: 'un court échange sur WhatsApp', lien: '#interpretes' });
   const plantages = (d.plantages || []).filter((p) => ilYAMoinsDe(p.quand, 24)).length;
   if (plantages) liste.push({ urgent: true, nb: plantages, texte: plantages > 1 ? 'Plantages de l’app en 24 h' : 'Plantage de l’app en 24 h', detail: 'écran et message dans Santé', lien: '#sante' });
   const problemes = (d.problemes || []).filter((p) => ilYAMoinsDe(p.dernier, 24));
@@ -520,6 +525,7 @@ async function chargerCroissance(forcer) {
   );
   montrerEntonnoir(p.entonnoir);
   montrerLiens(d.activite);
+  montrerDecouverte(d.decouverte);
   listeJauges($('modes'), p.modes, (m) => NOMS_MODES[m.origine] || m.origine, (m) => m.tours,
     (m) => pluriel(m.telephones, 'personne', 'personnes'));
   listeJauges($('langues-tours'), p.langues, (l) => NOMS_LANGUES[l.langue] || l.langue, (l) => l.tours,
@@ -545,6 +551,26 @@ async function chargerCroissance(forcer) {
   const sessions = p.ecrans.derniers.reduce((s, e) => s + e.sessions, 0);
   listeJauges($('ecrans-derniers'), p.ecrans.derniers, (e) => NOMS_ECRANS[e.ecran] || e.ecran, (e) => e.sessions,
     (e) => `${pourcent(e.sessions, sessions)} des sessions`);
+}
+
+const NOMS_BANDEAUX = { devenir_interprete: 'Deviens interprète', demande_interprete: 'Besoin d’un interprète',
+  mes_traductions: 'Mes traductions', papier: 'Lire un papier', vocal_whatsapp: 'Vocal WhatsApp', partage: 'Partage à un proche' };
+const NOMS_BOUTONS = { demande_interprete: 'Demander un interprète', devenir_interprete: 'Devenir interprète',
+  partager: 'Partager Wassè', communaute: 'Communauté WhatsApp', lien: 'Ouvrir un lien' };
+
+/** Les bandeaux « à découvrir » (vus, utilisés, fermés, partagés) et les actualités, sur 30 jours. */
+function montrerDecouverte(dec) {
+  if (!dec) {
+    $('bandeaux').replaceChildren(li('Mettez le serveur à jour pour voir ce chiffre', ''));
+    $('actualites-suivi').textContent = '';
+    return;
+  }
+  listeJauges($('bandeaux'), dec.bandeaux, (b) => NOMS_BANDEAUX[b.bandeau] || b.bandeau, (b) => b.vu,
+    (b) => `vus, ${nombre(b.utilise)} utilisés (${pourcent(b.utilise, b.vu)}), ${nombre(b.ferme)} fermés, ${nombre(b.partage)} partagés`);
+  const a = dec.actualites || { vues: 0, telephones: 0, boutons: {} };
+  const boutons = Object.entries(a.boutons || {}).map(([k, n]) => `${NOMS_BOUTONS[k] || k} ${nombre(n)}`).join(', ');
+  $('actualites-suivi').textContent = `Actualités : ${pluriel(a.vues, 'vue', 'vues')} par ${pluriel(a.telephones, 'personne', 'personnes')}`
+    + `${boutons ? ` · boutons touchés : ${boutons}` : ''}.`;
 }
 
 // --- Santé ---------------------------------------------------------------------------------------------------
@@ -631,8 +657,10 @@ async function chargerGerer(forcer) {
   const outils = [
     ['voix', 'Voix à écouter', 'Valider ou refuser les voix prêtées', voixEnAttente(d), true],
     ['cadeaux', 'Cadeaux', 'Demandes et budget du mois', cadeauxEnAttente(d), true],
+    ['interpretes', 'Interprètes', 'Demandes et candidatures', interpretesEnAttente(d), true],
     ['ambassadeurs', 'Ambassadeurs', 'Nommer, mettre en pause, retirer', d.voix?.ambassadeurs_actifs, false],
     ['messages', 'Messages', 'Envoyer une notification', null, false],
+    ['actualites', 'Actualités', 'La cloche de l’Accueil', null, false],
     ['mises-a-jour', 'Mises à jour', 'Version conseillée ou imposée', null, false],
     ['donnees', 'Données', 'Exports pour réentraîner le traducteur', null, false],
     ['journal', 'Journal', 'Toutes les décisions, annulables', null, false],
@@ -1107,10 +1135,11 @@ async function envoyerMessage(e) {
   bouton.disabled = true; // un seul envoi à la fois (le même message redemandé dans la minute ne repart pas)
   try {
     await appel('/admin/notifications/envoyer', { methode: 'POST',
-      corps: { filtre: filtreMessage(), titre, texte, ecran: $('msg-ecran').value } });
-    annoncer(`Message parti vers ${pluriel(n, 'téléphone', 'téléphones')}.`);
+      corps: { filtre: filtreMessage(), titre, texte, ecran: $('msg-ecran').value, actualite: $('msg-actualite').checked } });
+    annoncer(`Message parti vers ${pluriel(n, 'téléphone', 'téléphones')}${$('msg-actualite').checked ? ', et ajouté aux actualités' : ''}.`);
     $('msg-titre').value = '';
     $('msg-texte').value = '';
+    $('msg-actualite').checked = false;
     mettreAJourApercu();
     setTimeout(() => void chargerMessages(), 3000);
   } catch (err) {
@@ -1191,6 +1220,237 @@ async function chargerMessages() {
     if (!p.active) ligne.classList.add('inactive');
     return ligne;
   }));
+}
+
+// --- Actualités (GET, POST, PATCH et DELETE /admin/actualites) ------------------------------------------------
+
+const LIBELLES_BOUTON = { demande_interprete: 'Faire une demande', devenir_interprete: 'Devenir interprète',
+  partager: 'Partager Wassè', communaute: 'Rejoindre la communauté', lien: 'En savoir plus' };
+let actualitesChargees = [];
+let actualiteModifiee = null;  // l'identifiant de l'actualité en cours de modification, null pour une nouvelle
+
+/** La carte telle que le téléphone l'affichera (écran Actualités de l'app). */
+function carteTelephone({ titre, texte, epinglee, bouton }) {
+  return el('div', { classe: `carte-tel${epinglee ? ' epinglee' : ''}` },
+    epinglee ? el('span', { classe: 'etiquette-tel' }, '📌 Épinglée') : null,
+    el('strong', {}, titre || 'Titre de l’actualité'),
+    el('p', {}, texte || 'Le texte, en deux phrases au plus.'),
+    bouton ? el('span', { classe: 'bouton-tel' }, bouton.libelle || LIBELLES_BOUTON[bouton.action] || 'Ouvrir') : null);
+}
+
+function boutonDuFormulaire() {
+  const action = $('act-action').value;
+  if (!action) return null;
+  return { action, libelle: $('act-libelle').value.trim() || LIBELLES_BOUTON[action],
+    ...(action === 'lien' ? { url: $('act-url').value.trim() } : {}) };
+}
+
+function apercuActualite() {
+  const action = $('act-action').value;
+  $('act-libelle-champ').hidden = !action;
+  $('act-url-champ').hidden = action !== 'lien';
+  $('act-url').required = action === 'lien';
+  $('act-libelle').placeholder = LIBELLES_BOUTON[action] || '';
+  $('act-compte-titre').textContent = `${$('act-titre').value.length}/60`;
+  $('act-compte-texte').textContent = `${$('act-texte').value.length}/280`;
+  $('act-apercu').replaceChildren(carteTelephone({ titre: $('act-titre').value.trim(), texte: $('act-texte').value.trim(),
+    epinglee: $('act-epinglee').checked, bouton: boutonDuFormulaire() }));
+}
+
+function ouvrirFormulaireActualite(a) {
+  actualiteModifiee = a ? a.id : null;
+  $('titre-form-actualite').textContent = a ? 'Modifier l’actualité' : 'Nouvelle actualité';
+  $('act-enregistrer').textContent = a ? 'Enregistrer' : 'Publier';
+  $('act-titre').value = a?.titre || '';
+  $('act-texte').value = a?.texte || '';
+  $('act-action').value = a?.bouton?.action || '';
+  $('act-libelle').value = a?.bouton && a.bouton.libelle !== LIBELLES_BOUTON[a.bouton.action] ? a.bouton.libelle : '';
+  $('act-url').value = a?.bouton?.url || '';
+  $('act-epinglee').checked = !!a?.epinglee;
+  $('carte-form-actualite').hidden = false;
+  apercuActualite();
+  $('carte-form-actualite').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('act-titre').focus({ preventScroll: true });
+}
+
+function fermerFormulaireActualite() {
+  actualiteModifiee = null;
+  $('formulaire-actualite').reset();
+  $('carte-form-actualite').hidden = true;
+}
+
+async function enregistrerActualite(e) {
+  e.preventDefault();
+  const titre = $('act-titre').value.trim();
+  const texte = $('act-texte').value.trim();
+  if (!titre || !texte) {
+    annoncer('Un titre et un texte, s’il vous plaît.', 'ko');
+    return;
+  }
+  if (`${titre}${texte}${$('act-libelle').value}`.includes('\u2014')) {
+    annoncer('Pas de tiret long dans les actualités.', 'ko');
+    return;
+  }
+  const action = $('act-action').value || null;
+  if (action === 'lien' && !/^https:\/\/\S+$/.test($('act-url').value.trim())) {
+    annoncer('Le lien doit commencer par https://', 'ko');
+    return;
+  }
+  const corps = { titre, texte, action, libelle: action ? $('act-libelle').value.trim() || null : null,
+    url: action === 'lien' ? $('act-url').value.trim() : null, epinglee: $('act-epinglee').checked };
+  const bouton = $('act-enregistrer');
+  bouton.disabled = true;
+  try {
+    if (actualiteModifiee) {
+      await appel(`/admin/actualites/${encodeURIComponent(actualiteModifiee)}`, { methode: 'PATCH', corps });
+      annoncer('Actualité enregistrée.');
+    } else {
+      await appel('/admin/actualites', { methode: 'POST', corps });
+      annoncer('Actualité publiée. Les téléphones la verront à leur prochain passage sur l’Accueil.');
+    }
+    fermerFormulaireActualite();
+    await chargerActualites();
+  } catch (err) {
+    if (err instanceof ErreurCle) throw err;
+    annoncer(err.statut === 404 ? 'Mettez le serveur à jour pour gérer les actualités.' : `Impossible : ${err.message}`, 'ko');
+  } finally {
+    bouton.disabled = false;
+  }
+}
+
+async function changerActualite(a, changement, message) {
+  try {
+    await appel(`/admin/actualites/${encodeURIComponent(a.id)}`, { methode: 'PATCH', corps: changement });
+    annoncer(message);
+    await chargerActualites();
+  } catch (err) {
+    annoncer(`Impossible : ${err.message}`, 'ko');
+  }
+}
+
+async function supprimerActualite(a) {
+  if (!confirm(`Supprimer « ${a.titre} » ? Elle disparaîtra des téléphones. Pour la garder de côté, masquez-la plutôt.`)) return;
+  try {
+    await appel(`/admin/actualites/${encodeURIComponent(a.id)}`, { methode: 'DELETE' });
+    annoncer('Actualité supprimée.');
+    await chargerActualites();
+  } catch (err) {
+    annoncer(`Impossible : ${err.message}`, 'ko');
+  }
+}
+
+async function chargerActualites() {
+  let d;
+  try {
+    d = await appel('/admin/actualites');
+  } catch (err) {
+    if (err.statut === 404) {
+      $('liste-actualites').replaceChildren(el('p', { classe: 'carte discret' }, 'Mettez le serveur à jour pour gérer les actualités.'));
+      return;
+    }
+    throw err;
+  }
+  actualitesChargees = d.actualites;
+  const zone = $('liste-actualites');
+  zone.replaceChildren();
+  if (!actualitesChargees.length) zone.append(el('p', { classe: 'carte discret' }, 'Aucune actualité. Touchez « Nouvelle actualité ».'));
+  for (const a of actualitesChargees) {
+    const lien = a.bouton?.url ? el('p', { classe: 'discret lien-actu' }, a.bouton.url) : null;
+    zone.append(el('article', { classe: `carte actu${a.visible ? '' : ' inactive'}` },
+      el('div', { classe: 'voix-tete' },
+        a.epinglee ? el('span', { classe: 'pastille moyen' }, 'Épinglée') : null,
+        a.visible ? el('span', { classe: 'pastille ok' }, 'Visible') : el('span', { classe: 'pastille' }, 'Masquée'),
+        el('span', { classe: 'discret' }, quand(a.cree_le))),
+      carteTelephone(a), lien,
+      el('div', { classe: 'boutons' },
+        el('button', { type: 'button', classe: 'petit secondaire', onclick: () => ouvrirFormulaireActualite(a) }, 'Modifier'),
+        el('button', { type: 'button', classe: 'petit secondaire', onclick: () => void changerActualite(a, { epinglee: !a.epinglee },
+          a.epinglee ? 'Actualité désépinglée.' : 'Actualité épinglée en haut.') }, a.epinglee ? 'Désépingler' : 'Épingler'),
+        el('button', { type: 'button', classe: 'petit secondaire', onclick: () => void changerActualite(a, { visible: !a.visible },
+          a.visible ? 'Actualité masquée.' : 'Actualité de nouveau visible.') }, a.visible ? 'Masquer' : 'Montrer'),
+        el('button', { type: 'button', classe: 'petit danger', onclick: () => void supprimerActualite(a) }, 'Supprimer'))));
+  }
+}
+
+// --- Interprètes (GET /admin/interpretes, PATCH /admin/interpretes/{sorte}/{id}) -----------------------------
+
+const ETATS_INTERPRETES = { nouvelle: 'Nouvelle', en_cours: 'En cours', traitee: 'Traitée', refusee: 'Refusée' };
+const DUREES = { demi_journee: 'Demi-journée', journee: 'Journée', plusieurs_jours: 'Plusieurs jours' };
+let fichesInterpretes = { demandes: [], candidatures: [] };
+let ongletInterpretes = 'demandes';
+
+async function changerFiche(sorte, fiche, changement, message) {
+  try {
+    await appel(`/admin/interpretes/${sorte}/${encodeURIComponent(fiche.id)}`, { methode: 'PATCH', corps: changement });
+    Object.assign(fiche, changement);
+    annoncer(message);
+    oublierDonnees();
+    montrerInterpretes();
+    lesDonnees().then(majCompteurGerer).catch(() => {});
+  } catch (err) {
+    annoncer(`Impossible : ${err.message}`, 'ko');
+  }
+}
+
+function ligneFiche(titre, valeur) {
+  return valeur ? el('p', { classe: 'ligne-fiche' }, el('span', { classe: 'discret' }, titre), el('span', {}, valeur)) : null;
+}
+
+function carteFiche(sorte, f) {
+  const nom = sorte === 'demandes' ? f.prenom : `${f.prenom} ${f.nom}`;
+  const etat = el('select', { 'aria-label': `État de la fiche de ${nom}`,
+    onchange: (e) => void changerFiche(sorte, f, { etat: e.target.value }, `État : ${ETATS_INTERPRETES[e.target.value]}.`) },
+  Object.entries(ETATS_INTERPRETES).map(([cle, texte]) => el('option', { value: cle, selected: f.etat === cle }, texte)));
+  const note = el('textarea', { rows: 2, maxlength: 500, placeholder: 'Note (visible ici seulement)', 'aria-label': `Note sur ${nom}` });
+  note.value = f.note || '';
+  const lienWa = f.lien_whatsapp
+    ? el('a', { classe: 'bouton-wa', href: f.lien_whatsapp, target: '_blank', rel: 'noopener noreferrer' }, 'Ouvrir WhatsApp')
+    : el('span', { classe: 'discret' }, 'Numéro sans indicatif : à composer à la main');
+  const details = sorte === 'demandes'
+    ? [ligneFiche('Lieu', f.lieu), ligneFiche('Quand', `${f.dates} · ${DUREES[f.duree] || f.duree}`),
+      ligneFiche('Langues', f.langues), ligneFiche('Besoin', f.besoin)]
+    : [ligneFiche('Ville', f.ville), ligneFiche('Langues', f.langues), ligneFiche('Disponible', f.disponibilites),
+      ligneFiche('Présentation', f.presentation)];
+  return el('article', { classe: `carte fiche${f.etat === 'nouvelle' ? ' nouvelle' : ''}` },
+    el('div', { classe: 'voix-tete' },
+      el('span', { classe: `pastille${f.etat === 'traitee' ? ' ok' : f.etat === 'nouvelle' ? ' moyen' : ''}` }, ETATS_INTERPRETES[f.etat] || f.etat),
+      el('span', { classe: 'discret' }, `${ilYAQuand(f.cree_le)}${f.avec_compte ? ' · avec un compte' : ''}`)),
+    el('p', { classe: 'phrase-fr' }, nom),
+    el('p', { classe: 'numero' }, f.whatsapp),
+    ...details,
+    el('div', { classe: 'boutons' }, lienWa, etat),
+    el('div', { classe: 'note-fiche' }, note,
+      el('button', { type: 'button', classe: 'petit secondaire', onclick: () => void changerFiche(sorte, f, { note: note.value.trim() }, 'Note enregistrée.') }, 'Enregistrer la note')));
+}
+
+function montrerInterpretes() {
+  for (const b of document.querySelectorAll('.onglets [role=tab]')) {
+    const choisi = b.dataset.sorte === ongletInterpretes;
+    b.setAttribute('aria-selected', choisi ? 'true' : 'false');
+    const n = (fichesInterpretes[b.dataset.sorte] || []).filter((f) => f.etat === 'nouvelle').length;
+    const pastille = b.querySelector('.nb-onglet');
+    pastille.hidden = !n;
+    pastille.textContent = String(n);
+  }
+  const filtre = $('filtre-interpretes').value;
+  const garder = (f) => (filtre === 'a_traiter' ? ['nouvelle', 'en_cours'].includes(f.etat) : !filtre || f.etat === filtre);
+  const fiches = (fichesInterpretes[ongletInterpretes] || []).filter(garder);
+  const zone = $('liste-interpretes');
+  zone.replaceChildren(...(fiches.length ? fiches.map((f) => carteFiche(ongletInterpretes, f))
+    : [el('p', { classe: 'carte discret' }, ongletInterpretes === 'demandes' ? 'Aucune demande dans cette liste.' : 'Aucune candidature dans cette liste.')]));
+}
+
+async function chargerInterpretes() {
+  try {
+    fichesInterpretes = await appel('/admin/interpretes');
+  } catch (err) {
+    if (err.statut === 404) {
+      $('liste-interpretes').replaceChildren(el('p', { classe: 'carte discret' }, 'Mettez le serveur à jour pour voir les interprètes.'));
+      return;
+    }
+    throw err;
+  }
+  montrerInterpretes();
 }
 
 // --- Mises à jour de l'app (GET et PUT /admin/versions-app) --------------------------------------------------
@@ -1300,8 +1560,10 @@ async function telecharger(chemin, nom, bouton) {
 
 const PAGES = { aujourdhui: chargerAujourdhui, croissance: chargerCroissance, utilisateurs: chargerUtilisateurs,
   sante: chargerSante, gerer: chargerGerer, voix: chargerVoix, cadeaux: chargerCadeaux, ambassadeurs: chargerAmbassadeurs,
-  messages: chargerMessages, 'mises-a-jour': chargerMisesAJour, donnees: chargerExports, journal: chargerJournal };
-const OUTILS_GERER = ['voix', 'cadeaux', 'ambassadeurs', 'messages', 'mises-a-jour', 'donnees', 'journal'];
+  messages: chargerMessages, 'mises-a-jour': chargerMisesAJour, donnees: chargerExports, journal: chargerJournal,
+  actualites: chargerActualites, interpretes: chargerInterpretes };
+const OUTILS_GERER = ['voix', 'cadeaux', 'interpretes', 'ambassadeurs', 'messages', 'actualites', 'mises-a-jour', 'donnees',
+  'journal'];
 // Les anciennes adresses (favoris du porteur) mènent aux nouvelles pages.
 const ANCIENNES = { vue: 'aujourdhui', parcours: 'croissance' };
 
@@ -1407,6 +1669,16 @@ document.addEventListener('DOMContentLoaded', () => {
     $(id).addEventListener('input', mettreAJourVisesBientot);
   }
   for (const id of ['msg-titre', 'msg-texte']) $(id).addEventListener('input', mettreAJourApercu);
+  $('nouvelle-actualite').addEventListener('click', () => ouvrirFormulaireActualite(null));
+  $('act-annuler').addEventListener('click', fermerFormulaireActualite);
+  $('formulaire-actualite').addEventListener('submit', (e) => void enregistrerActualite(e));
+  for (const id of ['act-titre', 'act-texte', 'act-action', 'act-libelle', 'act-url', 'act-epinglee']) {
+    $(id).addEventListener('input', apercuActualite);
+  }
+  for (const b of document.querySelectorAll('.onglets [role=tab]')) {
+    b.addEventListener('click', () => { ongletInterpretes = b.dataset.sorte; montrerInterpretes(); });
+  }
+  $('filtre-interpretes').addEventListener('change', montrerInterpretes);
   window.addEventListener('hashchange', () => void charger());
   void charger();
   setInterval(() => { if (lireCle() && !document.hidden && pageCourante() === 'aujourdhui') void charger(true); }, 5 * 60 * 1000);

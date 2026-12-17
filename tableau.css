@@ -285,6 +285,7 @@ td.trace { font-family: ui-monospace, Consolas, monospace; font-size: 12px; over
 .code strong { font-size: 22px; letter-spacing: 2px; }
 .pile-form { display: grid; gap: 12px; }
 .pile-form > label { display: grid; gap: 4px; font-weight: 600; }
+.pile-form > label.case { display: flex; }
 .versions { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 .versions label { display: grid; gap: 4px; font-weight: 600; font-size: 14px; }
 .regles { margin: 0 0 14px; padding-left: 18px; color: var(--gris); font-size: 14px; }
@@ -294,6 +295,47 @@ td.trace { font-family: ui-monospace, Consolas, monospace; font-size: 12px; over
 .apercu img { border-radius: 8px; }
 .apercu div { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .chiffre .valeur { font-family: var(--titre); font-size: 30px; font-weight: 900; margin: 0 0 4px; }
+
+/* Actualités : le formulaire et son aperçu, la carte telle que le téléphone l'affiche */
+.form-actualite { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
+.apercu-tel { display: grid; gap: 6px; grid-row: span 2; position: sticky; top: calc(var(--haut-barre) + 12px); }
+.ecran-tel { background: var(--creme); border: 8px solid var(--encre); border-radius: 28px; padding: 18px 12px;
+  min-height: 220px; }
+.carte-tel { display: grid; gap: 6px; background: var(--blanc); border: 1px solid var(--ligne); border-radius: 18px;
+  padding: 14px; overflow-wrap: anywhere; }
+.carte-tel.epinglee { border-color: var(--ocre); }
+.carte-tel strong { font-family: var(--titre); font-weight: 800; font-size: 17px; line-height: 1.25; }
+.carte-tel p { margin: 0; color: var(--gris); font-size: 14px; }
+.etiquette-tel { justify-self: start; font-size: 12px; font-weight: 700; color: var(--ocre-fonce);
+  background: var(--ocre-clair); padding: 2px 8px; border-radius: 999px; }
+.bouton-tel { justify-self: start; margin-top: 4px; background: var(--lagune); color: var(--blanc); font-weight: 700;
+  font-size: 14px; padding: 8px 16px; border-radius: 999px; }
+.actu { display: grid; gap: 10px; align-content: start; }
+.actu .carte-tel { background: var(--creme); border-color: transparent; }
+.actu .carte-tel.epinglee { border-color: var(--ocre); }
+.lien-actu { margin: -4px 0 0; overflow-wrap: anywhere; }
+
+/* Interprètes : deux onglets, une carte par fiche */
+.onglets { display: flex; gap: 6px; padding: 4px; background: var(--sable); border-radius: 999px; justify-self: start;
+  max-width: 100%; }
+.onglets button { background: none; color: var(--gris); display: inline-flex; gap: 6px; align-items: center; }
+.onglets button:hover { background: rgba(255, 255, 255, .6); }
+.onglets button[aria-selected="true"] { background: var(--blanc); color: var(--lagune-fonce); box-shadow: var(--ombre); }
+.nb-onglet { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--ocre);
+  color: var(--encre); font-size: 12px; display: inline-grid; place-items: center; }
+#filtre-interpretes { justify-self: start; }
+.fiche { display: grid; gap: 4px; align-content: start; }
+.fiche.nouvelle { border-left: 4px solid var(--ocre); }
+.fiche .phrase-fr { margin: 6px 0 0; }
+.fiche .numero { margin: 0 0 6px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.ligne-fiche { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; margin: 0; overflow-wrap: anywhere; }
+.fiche .boutons { margin-top: 8px; }
+.fiche select { min-height: 40px; }
+.bouton-wa { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 18px; border-radius: 999px;
+  background: #1F8A4C; color: var(--blanc); font-weight: 700; text-decoration: none; }
+.bouton-wa:hover { background: #17703D; }
+.note-fiche { display: grid; gap: 8px; margin-top: 8px; }
+.note-fiche button { justify-self: start; }
 
 /* Messages d'état (en bas, toujours visibles) */
 #message { position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; z-index: 20; width: max-content;
@@ -348,6 +390,13 @@ td.trace { font-family: ui-monospace, Consolas, monospace; font-size: 12px; over
   .pagination #position-comptes { flex-basis: 100%; text-align: center; }
   .ligne-form > * { flex: 1 1 100%; }
   .ligne-form > label > input, .ligne-form > label > select { width: 100%; }
+  .form-actualite { grid-template-columns: minmax(0, 1fr); }
+  .apercu-tel { position: static; grid-row: auto; }
+  .ecran-tel { min-height: 0; }
+  .onglets { justify-self: stretch; }
+  .onglets button { flex: 1; justify-content: center; }
+  #filtre-interpretes { justify-self: stretch; }
+  .ligne-fiche { grid-template-columns: minmax(0, 1fr); gap: 0; }
   #message { bottom: calc(84px + env(safe-area-inset-bottom)); }
 
   /* Les tableaux deviennent des cartes : une carte par ligne, l'étiquette de la colonne au-dessus de chaque valeur. */
