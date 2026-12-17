@@ -342,7 +342,8 @@ function seriesDuJour(d, jours) {
 
 const voixEnAttente = (d) => (d.voix ? (d.voix.a_ecouter || 0) + (d.voix.a_trancher || 0) : 0);
 const cadeauxEnAttente = (d) => d.voix?.cadeaux_en_attente || 0;
-const interpretesEnAttente = (d) => (d.interpretes?.demandes || 0) + (d.interpretes?.candidatures || 0);
+const interpretesEnAttente = (d) => (d.relation?.a_valider || 0) + (d.relation?.sans_interprete || 0)
+  + (d.relation?.suspendus_auto || 0) + (d.interpretes?.demandes || 0) + (d.interpretes?.candidatures || 0);
 
 function majCompteurGerer(d) {
   const n = voixEnAttente(d) + cadeauxEnAttente(d) + interpretesEnAttente(d);
@@ -369,10 +370,14 @@ function choses(d, dispo) {
   if (voix) liste.push({ nb: voix, texte: voix > 1 ? 'Voix à écouter' : 'Voix à écouter', detail: d.voix.a_trancher ? `dont ${nombre(d.voix.a_trancher)} à trancher` : 'valider ou refuser', lien: '#voix' });
   const cadeaux = cadeauxEnAttente(d);
   if (cadeaux) liste.push({ nb: cadeaux, texte: cadeaux > 1 ? 'Demandes de cadeau en attente' : 'Demande de cadeau en attente', detail: 'valider, puis envoyer la recharge', lien: '#cadeaux' });
-  const demandes = d.interpretes?.demandes || 0;
-  if (demandes) liste.push({ nb: demandes, texte: demandes > 1 ? 'Demandes d’interprète' : 'Demande d’interprète', detail: 'recontacter sur WhatsApp', lien: '#interpretes' });
-  const candidatures = d.interpretes?.candidatures || 0;
-  if (candidatures) liste.push({ nb: candidatures, texte: candidatures > 1 ? 'Candidatures d’interprète' : 'Candidature d’interprète', detail: 'un court échange sur WhatsApp', lien: '#interpretes' });
+  const aValider = d.relation?.a_valider || 0;
+  if (aValider) liste.push({ nb: aValider, texte: aValider > 1 ? 'Interprètes à valider' : 'Interprète à valider', detail: 'vérifier le profil, puis Valider', lien: '#interpretes' });
+  const sansInterprete = d.relation?.sans_interprete || 0;
+  if (sansInterprete) liste.push({ nb: sansInterprete, texte: sansInterprete > 1 ? 'Demandes sans interprète' : 'Demande sans interprète', detail: 'attribuer à la main, ou prévenir le client', lien: '#interpretes' });
+  const suspendus = d.relation?.suspendus_auto || 0;
+  if (suspendus) liste.push({ nb: suspendus, texte: suspendus > 1 ? 'Interprètes suspendus automatiquement' : 'Interprète suspendu automatiquement', detail: 'note moyenne sous 2,5', lien: '#interpretes' });
+  const anciennes = (d.interpretes?.demandes || 0) + (d.interpretes?.candidatures || 0);
+  if (anciennes) liste.push({ nb: anciennes, texte: anciennes > 1 ? 'Anciennes fiches d’interprète' : 'Ancienne fiche d’interprète', detail: 'envoyées avant la mise en relation automatique', lien: '#interpretes' });
   const plantages = (d.plantages || []).filter((p) => ilYAMoinsDe(p.quand, 24)).length;
   if (plantages) liste.push({ urgent: true, nb: plantages, texte: plantages > 1 ? 'Plantages de l’app en 24 h' : 'Plantage de l’app en 24 h', detail: 'écran et message dans Santé', lien: '#sante' });
   const problemes = (d.problemes || []).filter((p) => ilYAMoinsDe(p.dernier, 24));
@@ -657,7 +662,7 @@ async function chargerGerer(forcer) {
   const outils = [
     ['voix', 'Voix à écouter', 'Valider ou refuser les voix prêtées', voixEnAttente(d), true],
     ['cadeaux', 'Cadeaux', 'Demandes et budget du mois', cadeauxEnAttente(d), true],
-    ['interpretes', 'Interprètes', 'Demandes et candidatures', interpretesEnAttente(d), true],
+    ['interpretes', 'Interprètes', 'Demandes, validation des interprètes', interpretesEnAttente(d), true],
     ['ambassadeurs', 'Ambassadeurs', 'Nommer, mettre en pause, retirer', d.voix?.ambassadeurs_actifs, false],
     ['messages', 'Messages', 'Envoyer une notification', null, false],
     ['actualites', 'Actualités', 'La cloche de l’Accueil', null, false],
@@ -1372,12 +1377,129 @@ async function chargerActualites() {
   }
 }
 
-// --- Interprètes (GET /admin/interpretes, PATCH /admin/interpretes/{sorte}/{id}) -----------------------------
+// --- Interprètes : la mise en relation automatique (GET /admin/relation, POST /admin/relation/…) ---------------
+// Trois onglets : les demandes des clients (état, interprète, historique des propositions, « Attribuer à… » pour celles
+// sans interprète), les interprètes inscrits (Valider, Refuser, Suspendre, Réactiver) et les anciennes fiches, envoyées
+// avant la mise en relation automatique (GET /admin/interpretes, PATCH /admin/interpretes/{sorte}/{id}).
 
+const ETATS_DEMANDE = { en_recherche: 'En recherche', acceptee: 'Acceptée', sans_interprete: 'Sans interprète',
+  annulee: 'Annulée', faite: 'Faite' };
+const ETATS_PROFIL = { en_attente: 'En attente', valide: 'Validé', refuse: 'Refusé', suspendu: 'Suspendu' };
+const REPONSES = { en_attente: 'sans réponse', acceptee: 'a accepté', refusee: 'a refusé', deja_prise: 'déjà prise',
+  expiree: 'expirée', annulee: 'annulée', desiste: 's’est désisté' };
+const LANGUES_INTERPRETES = { fon: 'fon', francais: 'français', anglais: 'anglais', yoruba: 'yoruba', goun: 'goun', mina: 'mina',
+  adja: 'adja', bariba: 'bariba', dendi: 'dendi' };
+const JOURS_COURTS = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'];
 const ETATS_INTERPRETES = { nouvelle: 'Nouvelle', en_cours: 'En cours', traitee: 'Traitée', refusee: 'Refusée' };
 const DUREES = { demi_journee: 'Demi-journée', journee: 'Journée', plusieurs_jours: 'Plusieurs jours' };
+const FILTRES_INTERPRETES = {
+  demandes: [['a_suivre', 'À suivre'], ['sans_interprete', 'Sans interprète'], ['en_recherche', 'En recherche'],
+    ['acceptee', 'Acceptées'], ['faite', 'Faites'], ['annulee', 'Annulées'], ['', 'Toutes']],
+  interpretes: [['', 'Tous'], ['en_attente', 'En attente'], ['valide', 'Validés'], ['suspendu', 'Suspendus'],
+    ['refuse', 'Refusés']],
+  anciennes: [['a_traiter', 'Nouvelles et en cours'], ['traitee', 'Traitées'], ['refusee', 'Refusées'], ['', 'Toutes']],
+};
+let relation = { demandes: [], interpretes: [], compteurs: {} };
 let fichesInterpretes = { demandes: [], candidatures: [] };
 let ongletInterpretes = 'demandes';
+const filtresInterpretes = { demandes: 'a_suivre', interpretes: '', anciennes: 'a_traiter' };
+
+const languesEnMots = (codes, autre) => [...(codes || []).map((c) => LANGUES_INTERPRETES[c] || c), autre].filter(Boolean).join(', ');
+const dateMission = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('fr-FR',
+  { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const quandMission = (d) => `${dateMission(d.date)} · ${d.duree === 'plusieurs_jours' ? `${d.nb_jours} jours` : DUREES[d.duree] || d.duree}`;
+const fcfa = (n) => (n ? `${nombre(n)} FCFA` : null);
+const lienWa = (lien, nom) => (lien
+  ? el('a', { classe: 'bouton-wa', href: lien, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Ouvrir WhatsApp avec ${nom}` }, 'Ouvrir WhatsApp')
+  : el('span', { classe: 'discret' }, 'Numéro sans indicatif : à composer à la main'));
+
+function ligneFiche(titre, valeur) {
+  return valeur ? el('p', { classe: 'ligne-fiche' }, el('span', { classe: 'discret' }, titre), el('span', {}, valeur)) : null;
+}
+
+async function actionRelation(chemin, corps, message) {
+  try {
+    await appel(chemin, { methode: 'POST', corps });
+    annoncer(message);
+    oublierDonnees();
+    await chargerInterpretes();
+    lesDonnees().then(majCompteurGerer).catch(() => {});
+  } catch (err) {
+    annoncer(`Impossible : ${err.message}`, 'ko');
+  }
+}
+
+function attribuerA(d) {
+  // Les interprètes validés, ceux de la même ville d'abord.
+  const ville = (d.ville || '').toLowerCase();
+  const valides = relation.interpretes.filter((p) => p.etat === 'valide')
+    .sort((a, b) => (b.ville.toLowerCase() === ville) - (a.ville.toLowerCase() === ville) || a.prenom.localeCompare(b.prenom));
+  if (!valides.length) return el('p', { classe: 'discret' }, 'Aucun interprète validé à qui l’attribuer.');
+  const choix = el('select', { 'aria-label': `Interprète à qui attribuer la demande de ${d.prenom}` },
+    valides.map((p) => el('option', { value: p.id }, `${p.prenom} ${p.nom} (${p.ville}${p.en_pause ? ', en pause' : ''})`)));
+  return el('div', { classe: 'boutons' }, choix,
+    el('button', { type: 'button', classe: 'petit', onclick: () => {
+      const p = valides.find((x) => x.id === choix.value);
+      void actionRelation(`/admin/relation/demandes/${encodeURIComponent(d.id)}/attribuer`, { interprete_id: choix.value },
+        `Demande attribuée à ${p ? p.prenom : 'l’interprète'}.`);
+    } }, 'Attribuer'));
+}
+
+function carteDemande(d) {
+  const ton = d.etat === 'sans_interprete' ? ' ko' : d.etat === 'acceptee' || d.etat === 'faite' ? ' ok' : d.etat === 'en_recherche' ? ' moyen' : '';
+  const historique = d.propositions.length
+    ? el('details', { classe: 'plus historique' }, el('summary', {}, `Propositions (${d.propositions.length})`),
+      el('ul', {}, d.propositions.map((p) => el('li', {},
+        `${p.vague ? `Vague ${p.vague}` : 'À la main'} · ${p.prenom} · ${REPONSES[p.reponse] || p.reponse} · ${ilYAQuand(p.repondu_le || p.propose_le)}`))))
+    : el('p', { classe: 'discret' }, 'Proposée à personne.');
+  return el('article', { classe: `carte fiche${d.etat === 'sans_interprete' ? ' nouvelle' : ''}` },
+    el('div', { classe: 'voix-tete' },
+      el('span', { classe: `pastille${ton}` }, ETATS_DEMANDE[d.etat] || d.etat),
+      el('span', { classe: 'discret' }, `${ilYAQuand(d.cree_le)}${d.avec_compte ? ' · avec un compte' : ''}`)),
+    el('p', { classe: 'phrase-fr' }, `${d.ville} · ${quandMission(d)}`),
+    ligneFiche('Langues', languesEnMots(d.langues, d.langue_autre)),
+    ligneFiche('Besoin', d.besoin),
+    ligneFiche('Client', `${d.prenom} · ${d.whatsapp}`),
+    ligneFiche('Interprète', d.interprete ? `${d.interprete.prenom} ${d.interprete.nom}${d.attribuee_main ? ' (attribuée à la main)' : ''}` : null),
+    ligneFiche('Annulée par', d.etat === 'annulee' ? (d.annulee_par === 'admin' ? 'l’équipe' : 'le client') : null),
+    ligneFiche('Note', d.note ? `${d.note} sur 5${d.commentaire ? ` : « ${d.commentaire} »` : ''}` : null),
+    historique,
+    el('div', { classe: 'boutons' }, lienWa(d.lien_whatsapp, d.prenom)),
+    d.etat === 'sans_interprete' || d.etat === 'en_recherche' ? attribuerA(d) : null);
+}
+
+const ACTIONS_PROFIL = {
+  en_attente: [['valider', 'Valider', ''], ['refuser', 'Refuser', ' danger']],
+  valide: [['suspendre', 'Suspendre', ' secondaire'], ['refuser', 'Refuser', ' danger']],
+  suspendu: [['reactiver', 'Réactiver', ''], ['refuser', 'Refuser', ' danger']],
+  refuse: [['valider', 'Valider', ' secondaire']],
+};
+const MESSAGES_PROFIL = { valider: 'Interprète validé : une notification lui est envoyée.', refuser: 'Interprète refusé.',
+  suspendre: 'Interprète suspendu.', reactiver: 'Interprète réactivé.' };
+
+function carteInterprete(p) {
+  const nom = `${p.prenom} ${p.nom}`;
+  const ton = p.etat === 'valide' ? ' ok' : p.etat === 'en_attente' ? ' moyen' : p.etat === 'suspendu' ? ' ko' : '';
+  const etat = `${ETATS_PROFIL[p.etat] || p.etat}${p.etat === 'valide' && p.en_pause ? ', en pause' : ''}${p.suspendu_auto ? ' (note trop basse)' : ''}`;
+  const tarifs = [fcfa(p.tarif_journee) && `${fcfa(p.tarif_journee)} la journée`, fcfa(p.tarif_demi) && `${fcfa(p.tarif_demi)} la demi-journée`].filter(Boolean).join(', ');
+  return el('article', { classe: `carte fiche${p.etat === 'en_attente' || p.suspendu_auto ? ' nouvelle' : ''}` },
+    el('div', { classe: 'voix-tete' },
+      el('span', { classe: `pastille${ton}` }, etat),
+      el('span', { classe: 'discret' }, `inscrit ${ilYAQuand(p.cree_le)}`)),
+    el('p', { classe: 'phrase-fr' }, nom),
+    el('p', { classe: 'numero' }, p.whatsapp),
+    ligneFiche('Ville', p.ville),
+    ligneFiche('Langues', languesEnMots(p.langues, p.langue_autre)),
+    ligneFiche('Disponible', p.jours.length === 7 ? 'tous les jours' : p.jours.map((j) => JOURS_COURTS[j]).join(', ')),
+    ligneFiche('Tarif', tarifs),
+    ligneFiche('Présentation', p.presentation),
+    ligneFiche('Missions', nombre(p.missions)),
+    ligneFiche('Note', p.moyenne !== null ? `${p.moyenne.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} sur 5 (${pluriel(p.nb_notes, 'note', 'notes')})` : 'pas encore notée'),
+    el('div', { classe: 'boutons' }, lienWa(p.lien_whatsapp, nom),
+      ...(ACTIONS_PROFIL[p.etat] || []).map(([action, texte, classe]) => el('button', { type: 'button', classe: `petit${classe}`,
+        'aria-label': `${texte} ${nom}`,
+        onclick: () => void actionRelation(`/admin/relation/interpretes/${encodeURIComponent(p.id)}/${action}`, null, MESSAGES_PROFIL[action]) }, texte))));
+}
 
 async function changerFiche(sorte, fiche, changement, message) {
   try {
@@ -1392,10 +1514,7 @@ async function changerFiche(sorte, fiche, changement, message) {
   }
 }
 
-function ligneFiche(titre, valeur) {
-  return valeur ? el('p', { classe: 'ligne-fiche' }, el('span', { classe: 'discret' }, titre), el('span', {}, valeur)) : null;
-}
-
+/** Une fiche envoyée avant la mise en relation automatique (lecture, état et note, comme avant). */
 function carteFiche(sorte, f) {
   const nom = sorte === 'demandes' ? f.prenom : `${f.prenom} ${f.nom}`;
   const etat = el('select', { 'aria-label': `État de la fiche de ${nom}`,
@@ -1403,9 +1522,6 @@ function carteFiche(sorte, f) {
   Object.entries(ETATS_INTERPRETES).map(([cle, texte]) => el('option', { value: cle, selected: f.etat === cle }, texte)));
   const note = el('textarea', { rows: 2, maxlength: 500, placeholder: 'Note (visible ici seulement)', 'aria-label': `Note sur ${nom}` });
   note.value = f.note || '';
-  const lienWa = f.lien_whatsapp
-    ? el('a', { classe: 'bouton-wa', href: f.lien_whatsapp, target: '_blank', rel: 'noopener noreferrer' }, 'Ouvrir WhatsApp')
-    : el('span', { classe: 'discret' }, 'Numéro sans indicatif : à composer à la main');
   const details = sorte === 'demandes'
     ? [ligneFiche('Lieu', f.lieu), ligneFiche('Quand', `${f.dates} · ${DUREES[f.duree] || f.duree}`),
       ligneFiche('Langues', f.langues), ligneFiche('Besoin', f.besoin)]
@@ -1413,43 +1529,74 @@ function carteFiche(sorte, f) {
       ligneFiche('Présentation', f.presentation)];
   return el('article', { classe: `carte fiche${f.etat === 'nouvelle' ? ' nouvelle' : ''}` },
     el('div', { classe: 'voix-tete' },
-      el('span', { classe: `pastille${f.etat === 'traitee' ? ' ok' : f.etat === 'nouvelle' ? ' moyen' : ''}` }, ETATS_INTERPRETES[f.etat] || f.etat),
+      el('span', { classe: `pastille${f.etat === 'traitee' ? ' ok' : f.etat === 'nouvelle' ? ' moyen' : ''}` },
+        `${sorte === 'demandes' ? 'Demande' : 'Candidature'} · ${ETATS_INTERPRETES[f.etat] || f.etat}`),
       el('span', { classe: 'discret' }, `${ilYAQuand(f.cree_le)}${f.avec_compte ? ' · avec un compte' : ''}`)),
     el('p', { classe: 'phrase-fr' }, nom),
     el('p', { classe: 'numero' }, f.whatsapp),
     ...details,
-    el('div', { classe: 'boutons' }, lienWa, etat),
+    el('div', { classe: 'boutons' }, lienWa(f.lien_whatsapp, nom), etat),
     el('div', { classe: 'note-fiche' }, note,
       el('button', { type: 'button', classe: 'petit secondaire', onclick: () => void changerFiche(sorte, f, { note: note.value.trim() }, 'Note enregistrée.') }, 'Enregistrer la note')));
 }
 
+function montrerCompteursRelation() {
+  const c = relation.compteurs || {};
+  $('compteurs-relation').replaceChildren(
+    tuileSimple('Demandes du mois', nombre(c.demandes_du_mois)),
+    tuileSimple('Taux d’acceptation', c.taux_acceptation === null || c.taux_acceptation === undefined ? '–' : `${Math.round(c.taux_acceptation * 100)} %`,
+      'acceptées parmi celles qui ont une issue'),
+    tuileSimple('Délai d’acceptation', c.delai_moyen_min === null || c.delai_moyen_min === undefined ? '–'
+      : c.delai_moyen_min < 60 ? `${c.delai_moyen_min} min` : `${(c.delai_moyen_min / 60).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} h`,
+    'en moyenne, ce mois-ci'));
+}
+
 function montrerInterpretes() {
-  for (const b of document.querySelectorAll('.onglets [role=tab]')) {
-    const choisi = b.dataset.sorte === ongletInterpretes;
+  const enAttente = {
+    demandes: relation.demandes.filter((d) => d.etat === 'sans_interprete').length,
+    interpretes: relation.interpretes.filter((p) => p.etat === 'en_attente' || p.suspendu_auto).length,
+    anciennes: [...fichesInterpretes.demandes, ...fichesInterpretes.candidatures].filter((f) => f.etat === 'nouvelle').length,
+  };
+  for (const b of document.querySelectorAll('#onglets-interpretes [role=tab]')) {
+    const choisi = b.dataset.onglet === ongletInterpretes;
     b.setAttribute('aria-selected', choisi ? 'true' : 'false');
-    const n = (fichesInterpretes[b.dataset.sorte] || []).filter((f) => f.etat === 'nouvelle').length;
     const pastille = b.querySelector('.nb-onglet');
+    const n = enAttente[b.dataset.onglet];
     pastille.hidden = !n;
     pastille.textContent = String(n);
   }
-  const filtre = $('filtre-interpretes').value;
-  const garder = (f) => (filtre === 'a_traiter' ? ['nouvelle', 'en_cours'].includes(f.etat) : !filtre || f.etat === filtre);
-  const fiches = (fichesInterpretes[ongletInterpretes] || []).filter(garder);
-  const zone = $('liste-interpretes');
-  zone.replaceChildren(...(fiches.length ? fiches.map((f) => carteFiche(ongletInterpretes, f))
-    : [el('p', { classe: 'carte discret' }, ongletInterpretes === 'demandes' ? 'Aucune demande dans cette liste.' : 'Aucune candidature dans cette liste.')]));
+  const filtre = $('filtre-interpretes');
+  filtre.replaceChildren(...FILTRES_INTERPRETES[ongletInterpretes].map(([valeur, texte]) =>
+    el('option', { value: valeur, selected: filtresInterpretes[ongletInterpretes] === valeur }, texte)));
+  const choix = filtresInterpretes[ongletInterpretes];
+  let cartes;
+  if (ongletInterpretes === 'demandes') {
+    const garder = (d) => (choix === 'a_suivre' ? ['sans_interprete', 'en_recherche', 'acceptee'].includes(d.etat) : !choix || d.etat === choix);
+    cartes = relation.demandes.filter(garder).map(carteDemande);
+  } else if (ongletInterpretes === 'interpretes') {
+    cartes = relation.interpretes.filter((p) => !choix || p.etat === choix).map(carteInterprete);
+  } else {
+    const garder = (f) => (choix === 'a_traiter' ? ['nouvelle', 'en_cours'].includes(f.etat) : !choix || f.etat === choix);
+    cartes = [...fichesInterpretes.demandes.filter(garder).map((f) => carteFiche('demandes', f)),
+      ...fichesInterpretes.candidatures.filter(garder).map((f) => carteFiche('candidatures', f))];
+  }
+  const vides = { demandes: 'Aucune demande dans cette liste.', interpretes: 'Aucun interprète dans cette liste.',
+    anciennes: 'Aucune ancienne fiche dans cette liste.' };
+  $('liste-interpretes').replaceChildren(...(cartes.length ? cartes : [el('p', { classe: 'carte discret' }, vides[ongletInterpretes])]));
 }
 
 async function chargerInterpretes() {
-  try {
-    fichesInterpretes = await appel('/admin/interpretes');
-  } catch (err) {
-    if (err.statut === 404) {
-      $('liste-interpretes').replaceChildren(el('p', { classe: 'carte discret' }, 'Mettez le serveur à jour pour voir les interprètes.'));
-      return;
-    }
-    throw err;
+  const [lu, anciennes] = await Promise.all([
+    appel('/admin/relation').catch((err) => { if (err.statut === 404) return null; throw err; }),
+    appel('/admin/interpretes').catch((err) => { if (err.statut === 404) return { demandes: [], candidatures: [] }; throw err; }),
+  ]);
+  if (!lu) {
+    $('liste-interpretes').replaceChildren(el('p', { classe: 'carte discret' }, 'Mettez le serveur à jour pour voir la mise en relation.'));
+    return;
   }
+  relation = lu;
+  fichesInterpretes = anciennes;
+  montrerCompteursRelation();
   montrerInterpretes();
 }
 
@@ -1675,10 +1822,10 @@ document.addEventListener('DOMContentLoaded', () => {
   for (const id of ['act-titre', 'act-texte', 'act-action', 'act-libelle', 'act-url', 'act-epinglee']) {
     $(id).addEventListener('input', apercuActualite);
   }
-  for (const b of document.querySelectorAll('.onglets [role=tab]')) {
-    b.addEventListener('click', () => { ongletInterpretes = b.dataset.sorte; montrerInterpretes(); });
+  for (const b of document.querySelectorAll('#onglets-interpretes [role=tab]')) {
+    b.addEventListener('click', () => { ongletInterpretes = b.dataset.onglet; montrerInterpretes(); });
   }
-  $('filtre-interpretes').addEventListener('change', montrerInterpretes);
+  $('filtre-interpretes').addEventListener('change', (e) => { filtresInterpretes[ongletInterpretes] = e.target.value; montrerInterpretes(); });
   window.addEventListener('hashchange', () => void charger());
   void charger();
   setInterval(() => { if (lireCle() && !document.hidden && pageCourante() === 'aujourdhui') void charger(true); }, 5 * 60 * 1000);

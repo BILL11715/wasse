@@ -11,9 +11,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap">
-<link rel="stylesheet" href="../tableau.css?v=9">
+<link rel="stylesheet" href="../tableau.css?v=10">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
-<script src="../tableau.js?v=12" defer></script>
+<script src="../tableau.js?v=13" defer></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -408,21 +408,18 @@
       <div id="liste-actualites" class="liste-cartes"></div>
     </section>
 
-    <!-- Interprètes humains : demandes et candidatures, mises en relation à la main -->
+    <!-- Interprètes humains : la mise en relation automatique (demandes, interprètes) et les anciennes fiches -->
     <section class="page" data-page="interpretes" hidden>
       <a class="retour" href="#gerer">‹ Gérer</a>
       <h1>Interprètes</h1>
-      <p class="intro">Mise en relation à la main, sur WhatsApp. Pas de paiement dans l’app.</p>
-      <div class="onglets" role="tablist" aria-label="Demandes ou candidatures">
-        <button type="button" role="tab" id="onglet-demandes" data-sorte="demandes" aria-selected="true">Demandes <b class="nb-onglet" hidden></b></button>
-        <button type="button" role="tab" id="onglet-candidatures" data-sorte="candidatures" aria-selected="false">Candidatures <b class="nb-onglet" hidden></b></button>
+      <p class="intro">Les demandes partent toutes seules aux interprètes validés de la ville. À faire ici : valider les inscrits, et attribuer à la main les demandes sans interprète. Pas de paiement dans l’app.</p>
+      <div class="tuiles petites" id="compteurs-relation"></div>
+      <div class="onglets" id="onglets-interpretes" role="tablist" aria-label="Demandes, interprètes ou anciennes fiches">
+        <button type="button" role="tab" data-onglet="demandes" aria-selected="true">Demandes <b class="nb-onglet" hidden></b></button>
+        <button type="button" role="tab" data-onglet="interpretes" aria-selected="false">Interprètes <b class="nb-onglet" hidden></b></button>
+        <button type="button" role="tab" data-onglet="anciennes" aria-selected="false">Anciennes <b class="nb-onglet" hidden></b></button>
       </div>
-      <select id="filtre-interpretes" aria-label="Quelles fiches montrer">
-        <option value="a_traiter">Nouvelles et en cours</option>
-        <option value="traitee">Traitées</option>
-        <option value="refusee">Refusées</option>
-        <option value="">Toutes</option>
-      </select>
+      <select id="filtre-interpretes" aria-label="Quelles fiches montrer"></select>
       <div id="liste-interpretes" class="liste-cartes"></div>
     </section>
 
