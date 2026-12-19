@@ -1459,7 +1459,7 @@ function carteDemande(d) {
     el('p', { classe: 'phrase-fr' }, `${d.ville} · ${quandMission(d)}`),
     ligneFiche('Langues', languesEnMots(d.langues, d.langue_autre)),
     ligneFiche('Besoin', d.besoin),
-    ligneFiche('Client', `${d.prenom} · ${d.whatsapp}`),
+    ligneFiche('Client', `${[d.prenom, d.nom].filter(Boolean).join(' ')} · ${d.whatsapp}`),
     ligneFiche('Interprète', d.interprete ? `${d.interprete.prenom} ${d.interprete.nom}${d.attribuee_main ? ' (attribuée à la main)' : ''}` : null),
     ligneFiche('Annulée par', d.etat === 'annulee' ? (d.annulee_par === 'admin' ? 'l’équipe' : 'le client') : null),
     ligneFiche('Note', d.note ? `${d.note} sur 5${d.commentaire ? ` : « ${d.commentaire} »` : ''}` : null),
