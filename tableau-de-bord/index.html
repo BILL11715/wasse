@@ -11,9 +11,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap">
-<link rel="stylesheet" href="../tableau.css?v=11">
+<link rel="stylesheet" href="../tableau.css?v=12">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
-<script src="../tableau.js?v=15" defer></script>
+<script src="../tableau.js?v=16" defer></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -330,7 +330,9 @@
               <option value="/">L’accueil</option>
               <option value="/seance">Le défi du jour</option>
               <option value="/cadeaux">Les cadeaux</option>
-              <option value="/ma-voix">Prêter sa voix</option>
+              <option value="/actualites">Les actualités</option>
+              <option value="/interprete">Demander un interprète</option>
+              <option value="/mes-voix">Mes voix prêtées</option>
             </select>
           </label>
           <label class="case"><input id="msg-actualite" type="checkbox"> Ajouter aussi aux actualités</label>
@@ -341,6 +343,11 @@
           <div class="boutons">
             <button type="submit">Envoyer</button>
             <span class="discret" id="heure-benin"></span>
+          </div>
+          <div class="essai">
+            <label>Votre pseudo dans Wassè <input id="msg-pseudo-essai" maxlength="40" autocomplete="off"
+              placeholder="Pour recevoir l’essai sur votre téléphone"></label>
+            <button type="button" class="secondaire" id="msg-essai">M’envoyer un essai</button>
           </div>
         </form>
       </div>

@@ -446,3 +446,8 @@ dialog.fenetre .alerte-suppression { background: var(--rouge-clair); color: var(
 dialog.fenetre label { display: block; margin: 12px 0 6px; }
 dialog.fenetre input { width: 100%; box-sizing: border-box; }
 dialog.fenetre .boutons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+
+/* « M'envoyer un essai » : sous le bouton Envoyer, séparé par un filet. */
+.essai { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-top: 1rem; padding-top: 1rem;
+  border-top: 1px solid var(--ligne); }
+.essai label { flex: 1 1 16rem; }

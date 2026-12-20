@@ -1121,9 +1121,16 @@ async function chargerJournal() {
 
 // --- Messages (notifications) -------------------------------------------------------------------------------
 
-const MOMENTS = { parti_sans_rien: 'Parti sans rien faire (3 h après)', absent_2: 'Absent depuis 2 jours',
-  absent_5: 'Absent depuis 5 jours', absent_10: 'Absent depuis 10 jours', serie: 'Série en danger (20 h)',
-  niveau: 'Près du niveau suivant', defi: 'Rappel du défi du jour' };
+// Les catégories absent_2, absent_5 et absent_10 gardent leur nom mais partent à J+3, J+7 et J+14 (app du 20/12/2026).
+const MOMENTS = { bienvenue: 'Bienvenue (lendemain de l’arrivée, 19 h)',
+  parti_sans_rien: 'Parti sans rien faire (3 h après, 1 fois par semaine)', absent_2: 'Absent depuis 3 jours (19 h)',
+  absent_5: 'Absent depuis 7 jours (19 h)', absent_10: 'Absent depuis 14 jours (dernier message)',
+  serie: 'Série en danger (20 h)', niveau: 'Près du niveau suivant', defi: 'Rappel du défi du jour',
+  mot_semaine: 'Mot de la semaine (dimanche, 18 h)' };
+/** Après 21 h et avant 7 h au Bénin, la plupart des gens dorment : l'envoi demande une confirmation de plus. */
+const SOIR_BENIN = 21;
+const MATIN_BENIN = 7;
+const CLE_PSEUDO_ESSAI = 'wasse-pseudo-essai';
 
 function filtreMessage() {
   const absents = $('msg-absents').value;
@@ -1154,6 +1161,38 @@ function mettreAJourApercu() {
   $('msg-compte-texte').textContent = `${texte.length}/180`;
 }
 
+function heureBeninNombre() {
+  return Number(new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Africa/Porto-Novo' }));
+}
+
+/** « M'envoyer un essai » : le message seulement aux téléphones du compte dont le pseudo est donné. */
+async function envoyerEssai() {
+  const titre = $('msg-titre').value.trim();
+  const texte = $('msg-texte').value.trim();
+  const pseudo = $('msg-pseudo-essai').value.trim();
+  if (!titre || !texte) {
+    annoncer('Écrivez d’abord le titre et le texte.', 'ko');
+    return;
+  }
+  if (!pseudo) {
+    annoncer('Indiquez le pseudo de votre compte dans Wassè pour recevoir l’essai.', 'ko');
+    $('msg-pseudo-essai').focus();
+    return;
+  }
+  localStorage.setItem(CLE_PSEUDO_ESSAI, pseudo);
+  const bouton = $('msg-essai');
+  bouton.disabled = true;
+  try {
+    const r = await appel('/admin/notifications/essai', { methode: 'POST',
+      corps: { pseudo, titre, texte, ecran: $('msg-ecran').value } });
+    annoncer(`Essai envoyé à ${pluriel(r.envoyees, 'téléphone', 'téléphones')} de ${pseudo}.`);
+  } catch (err) {
+    annoncer(`Essai impossible : ${err.message}`, 'ko');
+  } finally {
+    bouton.disabled = false;
+  }
+}
+
 function heureBenin() {
   const h = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Porto-Novo' });
   $('heure-benin').textContent = `Il est ${h} au Bénin.`;
@@ -1173,7 +1212,11 @@ async function envoyerMessage(e) {
     annoncer('Personne ne recevrait ce message avec ces choix.', 'ko');
     return;
   }
-  if (!confirm(`Envoyer « ${titre} » à ${pluriel(n, 'téléphone', 'téléphones')} ?`)) return;
+  const h = heureBeninNombre();
+  const nuit = h >= SOIR_BENIN || h < MATIN_BENIN
+    ? `Attention : il est ${h} h au Bénin, la plupart des gens dorment et un message la nuit donne envie de couper `
+      + 'les notifications. Mieux vaut envoyer entre 7 h et 21 h.\n\n' : '';
+  if (!confirm(`${nuit}Envoyer « ${titre} » à ${pluriel(n, 'téléphone', 'téléphones')} ?`)) return;
   const bouton = document.querySelector('#formulaire-message button[type=submit]');
   bouton.disabled = true; // un seul envoi à la fois (le même message redemandé dans la minute ne repart pas)
   try {
@@ -1844,6 +1887,8 @@ document.addEventListener('DOMContentLoaded', () => {
   $('formulaire-ambassadeur').addEventListener('submit', (e) => void nommerAmbassadeur(e));
   $('formulaire-reglages').addEventListener('submit', (e) => void enregistrerReglages(e));
   $('formulaire-message').addEventListener('submit', (e) => void envoyerMessage(e));
+  $('msg-essai').addEventListener('click', () => void envoyerEssai());
+  $('msg-pseudo-essai').value = localStorage.getItem(CLE_PSEUDO_ESSAI) || '';
   $('formulaire-phrase').addEventListener('submit', (e) => void ajouterPhrase(e));
   $('formulaire-versions').addEventListener('submit', (e) => void enregistrerVersions(e));
   $('telecharger-notes').addEventListener('click', (e) => void telecharger('/admin/export/notes.csv',
