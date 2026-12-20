@@ -11,9 +11,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap">
-<link rel="stylesheet" href="../tableau.css?v=10">
+<link rel="stylesheet" href="../tableau.css?v=11">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
-<script src="../tableau.js?v=14" defer></script>
+<script src="../tableau.js?v=15" defer></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -476,5 +476,25 @@
     </section>
   </main>
 </div>
+<dialog id="fenetre-suppression" class="fenetre" aria-labelledby="titre-suppression">
+  <form method="dialog" id="formulaire-suppression">
+    <h2 id="titre-suppression">Supprimer ce compte ?</h2>
+    <p id="qui-suppression" class="qui-suppression"></p>
+    <p>Ce qui part pour de bon :</p>
+    <ul class="liste-suppression">
+      <li>le compte, son profil, sa photo et ses façons de se connecter (Google, Apple, e-mail et mot de passe) ;</li>
+      <li>ses téléphones reliés, son rôle s’il en a un, son numéro de cadeaux ;</li>
+      <li>ses demandes d’interprète et son profil d’interprète.</li>
+    </ul>
+    <p class="discret">Restent, sans lien avec la personne : ses voix, ses notes et ses avis. Rien ne peut être récupéré.</p>
+    <p id="alerte-admin-suppression" class="alerte-suppression" hidden>C’est un compte administrateur. Le tableau de bord reste accessible avec votre clé, mais l’app ne donnera plus l’accès admin à ses téléphones.</p>
+    <label for="confirmation-suppression">Pour confirmer, tapez le pseudo <strong id="pseudo-suppression"></strong></label>
+    <input id="confirmation-suppression" type="text" autocomplete="off" spellcheck="false">
+    <div class="boutons">
+      <button type="button" class="secondaire" id="annuler-suppression">Annuler</button>
+      <button type="submit" class="danger" id="valider-suppression" disabled>Supprimer définitivement</button>
+    </div>
+  </form>
+</dialog>
 </body>
 </html>

@@ -435,3 +435,14 @@ td.trace { font-family: ui-monospace, Consolas, monospace; font-size: 12px; over
   .menu > a { font-size: 10.5px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Fenêtre de suppression d'un compte */
+dialog.fenetre { border: none; border-radius: 16px; padding: 24px; max-width: 520px; width: calc(100% - 32px); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+dialog.fenetre::backdrop { background: rgba(20, 20, 20, .45); }
+dialog.fenetre h2 { margin: 0 0 8px; color: var(--rouge); }
+dialog.fenetre .qui-suppression { font-weight: 600; margin: 0 0 12px; overflow-wrap: anywhere; }
+dialog.fenetre .liste-suppression { margin: 4px 0 8px; padding-left: 20px; }
+dialog.fenetre .alerte-suppression { background: var(--rouge-clair); color: var(--rouge); padding: 10px 12px; border-radius: 10px; }
+dialog.fenetre label { display: block; margin: 12px 0 6px; }
+dialog.fenetre input { width: 100%; box-sizing: border-box; }
+dialog.fenetre .boutons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }

@@ -321,7 +321,7 @@ const NOMS_ROLES = { admin: 'Administrateur', ambassadeur: 'Ambassadeur' };
 const NOMS_STATUTS = { entrainement: 'Entraînement', en_ecoute: 'En écoute', essai: 'À l’essai', desaccord: 'Désaccord',
   a_trancher: 'À trancher', validee: 'Validée', variante: 'Variante', refusee: 'Refusée', retiree: 'Retirée',
   remplacee: 'Remplacée' };
-const NOMS_ACTIONS = { voix_validee: 'Voix validée', voix_refusee: 'Voix refusée', voix_confirmee: 'Voix confirmée',
+const NOMS_ACTIONS = { voix_validee: 'Voix validée', voix_refusee: 'Voix refusée', voix_confirmee: 'Voix confirmée', compte_supprime: 'Compte supprimé',
   texte_corrige: 'Texte fon corrigé', role_donne: 'Rôle donné', role_retire: 'Rôle retiré', pause: 'Mise en pause',
   reprise: 'Reprise', niveau: 'Niveau changé', code_cree: 'Code créé', decision_annulee: 'Décision annulée',
   decision_auto: 'Décision automatique', cadeau_valide: 'Cadeau validé', cadeau_refuse: 'Cadeau refusé',
@@ -836,10 +836,12 @@ function montrerComptes() {
       $('pseudo-ambassadeur').value = c.pseudo;
       $('pseudo-ambassadeur').focus();
     }, title: 'Nommer ambassadeur' }, 'Nommer');
+    const supprimer = el('button', { type: 'button', classe: 'petit danger', 'aria-label': `Supprimer le compte ${c.pseudo}`,
+      title: 'Supprimer ce compte', onclick: () => demanderSuppression(c) }, 'Supprimer');
     corps.append(el('tr', {}, ...VUE_COMPTES.map((col) => {
       const v = col.vue(c);
       return el('td', { classe: col.classe }, v === '' || v === null || v === undefined ? '–' : v);
-    }), bouton ? actions(bouton) : el('td', { 'data-label': '' })));
+    }), actions(...[bouton, supprimer].filter(Boolean))));
   }
   $('position-comptes').textContent = liste.length
     ? `${nombre(debut + 1)} à ${nombre(debut + morceau.length)} sur ${nombre(liste.length)}${liste.length !== comptesCharges.length ? ` (filtrés parmi ${nombre(comptesCharges.length)})` : ''}`
@@ -869,6 +871,42 @@ function telechargerComptes() {
   lien.remove();
   setTimeout(() => URL.revokeObjectURL(lien.href), 60 * 1000);
   annoncer(`${nom} téléchargé (${pluriel(comptesFiltres().length, 'compte', 'comptes')}).`);
+}
+
+// Supprimer un compte : une fenêtre qui dit ce qui part, puis le pseudo à retaper (le serveur le revérifie).
+const memePseudo = (a, b) => a.trim().toLocaleLowerCase('fr') === b.trim().toLocaleLowerCase('fr');
+
+function demanderSuppression(c) {
+  const fenetre = $('fenetre-suppression');
+  const champ = $('confirmation-suppression');
+  const valider = $('valider-suppression');
+  $('pseudo-suppression').textContent = c.pseudo;
+  $('qui-suppression').textContent = [c.pseudo, nomComplet(c), c.email].filter(Boolean).join(' · ');
+  $('alerte-admin-suppression').hidden = c.role !== 'admin';
+  champ.value = '';
+  valider.disabled = true;
+  valider.textContent = 'Supprimer définitivement';
+  champ.oninput = () => { valider.disabled = !memePseudo(champ.value, c.pseudo); };
+  $('annuler-suppression').onclick = () => fenetre.close();
+  $('formulaire-suppression').onsubmit = async (e) => {
+    e.preventDefault();
+    if (!memePseudo(champ.value, c.pseudo)) return;
+    valider.disabled = true;
+    valider.textContent = 'Suppression…';
+    try {
+      await appel(`/admin/comptes/${encodeURIComponent(c.pseudo)}`, { methode: 'DELETE', corps: { confirmation: champ.value } });
+      fenetre.close();
+      annoncer(`Le compte ${c.pseudo} est supprimé.`);
+      await chargerUtilisateurs();
+    } catch (erreur) {
+      valider.disabled = false;
+      valider.textContent = 'Supprimer définitivement';
+      annoncer(erreur instanceof ErreurCle ? 'Clé refusée : rechargez la page et entrez la clé.'
+        : (erreur.message || 'La suppression a échoué.'), 'ko');
+    }
+  };
+  fenetre.showModal();
+  champ.focus();
 }
 
 async function chargerUtilisateurs() {
