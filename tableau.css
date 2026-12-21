@@ -451,3 +451,12 @@ dialog.fenetre .boutons { display: flex; gap: 8px; justify-content: flex-end; ma
 .essai { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-top: 1rem; padding-top: 1rem;
   border-top: 1px solid var(--ligne); }
 .essai label { flex: 1 1 16rem; }
+
+/* Utilisateurs : la jauge du premier cadeau (niveau 10). */
+.jauge-cadeau { display: flex; flex-direction: column; gap: 4px; min-width: 110px; }
+.barre-cadeau { display: block; height: 8px; border-radius: 4px; background: var(--sable); overflow: hidden; }
+.barre-cadeau span { display: block; height: 100%; border-radius: 4px; background: var(--lagune); }
+
+/* Croissance : le défi des communes et son texte pour la chaîne WhatsApp. */
+.texte-whatsapp { white-space: pre-wrap; background: var(--sable); border-radius: 10px; padding: 12px 14px;
+  font: inherit; margin: 10px 0; }

@@ -512,6 +512,46 @@ function creerLien(e) {
   $('lien-cree').hidden = false;
 }
 
+// Le défi des communes (Vodun Days) : état, classement complet et le texte du soir à copier sur la chaîne WhatsApp.
+const MOIS_DEFI = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+function dateDefi(iso) {
+  const [, m, j] = iso.split('-').map(Number);
+  return `${j === 1 ? '1er' : j} ${MOIS_DEFI[m - 1]}`;
+}
+function montrerDefiCommunes(dc) {
+  const zone = $('defi-communes');
+  if (dc === undefined || dc === null) {
+    zone.replaceChildren(el('p', { classe: 'aide' }, 'Mettez le serveur à jour pour voir le défi des communes.'));
+    return;
+  }
+  if (!dc.defi) {
+    zone.replaceChildren(el('p', { classe: 'aide' }, dc.prochain
+      ? `Prochain défi : ${dc.prochain.titre}, du ${dateDefi(dc.prochain.debut)} au ${dateDefi(dc.prochain.fin)}. Il se montre dans l’app une semaine avant.`
+      : 'Aucun défi prévu.'));
+    return;
+  }
+  const d = dc.defi;
+  const etat = d.etat === 'a_venir' ? `Commence dans ${pluriel(d.jours, 'jour', 'jours')}`
+    : d.etat === 'en_cours' ? `En cours : encore ${pluriel(d.jours, 'jour', 'jours')}` : 'Terminé : classement final';
+  const liste = el('ul', { classe: 'liste barres' });
+  listeJauges(liste, dc.communes || [], (l) => `${l.rang}. ${l.commune}`, (l) => l.points,
+    (l) => pluriel(l.contributeurs, 'contributeur', 'contributeurs'));
+  const texte = dc.texte_whatsapp || '';
+  const copier = el('button', { type: 'button', classe: 'secondaire petit', onclick: async () => {
+    try {
+      await navigator.clipboard.writeText(texte);
+      annoncer('Texte copié : collez-le sur la chaîne WhatsApp.');
+    } catch {
+      annoncer('Copie impossible : sélectionnez le texte à la main.', 'ko');
+    }
+  } }, 'Copier pour WhatsApp');
+  zone.replaceChildren(
+    el('p', {}, el('strong', {}, d.titre), ` · du ${dateDefi(d.debut)} au ${dateDefi(d.fin)} · ${etat}`),
+    d.etat === 'a_venir' ? null : liste,
+    texte ? el('pre', { classe: 'texte-whatsapp' }, texte) : null,
+    texte ? copier : null);
+}
+
 async function chargerCroissance(forcer) {
   const d = await lesDonnees(forcer);
   majCompteurGerer(d);
@@ -528,6 +568,7 @@ async function chargerCroissance(forcer) {
     tuileSimple('Reviennent le lendemain', pourcent(p.retour.j1.revenus, p.retour.j1.mesurables), `${nombre(p.retour.j1.revenus)} sur ${nombre(p.retour.j1.mesurables)}`),
     tuileSimple('Reviennent le 7e jour', pourcent(p.retour.j7.revenus, p.retour.j7.mesurables), `${nombre(p.retour.j7.revenus)} sur ${nombre(p.retour.j7.mesurables)}`),
   );
+  montrerDefiCommunes(d.defi_communes);
   montrerEntonnoir(p.entonnoir);
   montrerLiens(d.activite);
   montrerDecouverte(d.decouverte);
@@ -690,7 +731,7 @@ const connexionsDe = (c) => (c.connexions && c.connexions.length ? c.connexions 
 const nomsConnexions = (c) => connexionsDe(c).map((f) => CONNEXIONS[f] || f).join(', ');
 const nomComplet = (c) => [c.prenom, c.nom].filter(Boolean).join(' ');
 // Dates, nombres et oui/non : du plus grand au plus petit d'abord ; textes : de A à Z.
-const TRIS_DECROISSANTS = ['cree_le', 'derniere_activite', 'points', 'voix', 'notes', 'telephones', 'a_mot_de_passe', 'email_verifie'];
+const TRIS_DECROISSANTS = ['cree_le', 'derniere_activite', 'points', 'niveau_joueur', 'premier_cadeau_pourcent', 'voix', 'notes', 'telephones', 'a_mot_de_passe', 'email_verifie'];
 
 // Toutes les colonnes (tri et CSV) : leur titre, la valeur qui sert au tri (et au CSV, sauf csv donné). Aucune ne porte
 // quoi que ce soit du mot de passe : seulement s'il y en a un (oui ou non).
@@ -708,6 +749,10 @@ const COLONNES = [
   { cle: 'derniere_activite', titre: 'Dernière activité', val: (c) => c.derniere_activite || '' },
   { cle: 'role', titre: 'Rôle', val: nomDuRole },
   { cle: 'points', titre: 'Points', val: (c) => c.points ?? -1, csv: (c) => c.points ?? '' },
+  { cle: 'niveau_joueur', titre: 'Niveau', val: (c) => c.niveau_joueur ?? -1,
+    csv: (c) => (c.niveau_joueur ? `${c.niveau_joueur} ${c.nom_niveau || ''}`.trim() : '') },
+  { cle: 'premier_cadeau_pourcent', titre: '1er cadeau', val: (c) => c.premier_cadeau_pourcent ?? -1,
+    csv: (c) => (c.premier_cadeau_pourcent ?? '') },
   { cle: 'voix', titre: 'Voix', val: (c) => c.voix || 0 },
   { cle: 'notes', titre: 'Notes', val: (c) => c.notes || 0 },
   { cle: 'telephones', titre: 'Tél.', val: (c) => c.telephones || 0 },
@@ -728,6 +773,13 @@ const VUE_COMPTES = [
     vue: (c) => (c.derniere_activite ? el('span', { title: quand(c.derniere_activite) }, ilYAQuand(c.derniere_activite)) : '–') },
   { cle: 'role', titre: 'Rôle', vue: (c) => nomDuRole(c) || '–' },
   { cle: 'points', titre: 'Points', classe: 'nombre', vue: (c) => nombre(c.points) },
+  { cle: 'niveau_joueur', titre: 'Niveau', vue: (c) => (c.niveau_joueur
+    ? el('span', { classe: 'qui' }, el('strong', {}, `Niv. ${c.niveau_joueur}`), el('small', {}, c.nom_niveau || '')) : '–') },
+  // Le premier cadeau s'ouvre au niveau 10 (12 000 points) : la jauge et ce qu'il manque.
+  { cle: 'premier_cadeau_pourcent', titre: '1er cadeau', vue: (c) => (c.premier_cadeau_pourcent === null || c.premier_cadeau_pourcent === undefined ? '–'
+    : el('span', { classe: 'jauge-cadeau', title: c.avant_premier_cadeau ? `Encore ${nombre(c.avant_premier_cadeau)} points` : 'Niveau 10 atteint' },
+      el('span', { classe: 'barre-cadeau', 'aria-hidden': 'true' }, el('span', { style: `width:${c.premier_cadeau_pourcent}%` })),
+      el('small', {}, c.avant_premier_cadeau ? `${c.premier_cadeau_pourcent} % · encore ${nombre(c.avant_premier_cadeau)} pts` : 'Ouvert'))) },
   { cle: 'voix', titre: 'Voix', classe: 'nombre', vue: (c) => nombre(c.voix) },
   { cle: 'notes', titre: 'Notes', classe: 'nombre', vue: (c) => nombre(c.notes) },
   { cle: 'telephones', titre: 'Tél.', classe: 'nombre', vue: (c) => nombre(c.telephones) },
@@ -771,7 +823,17 @@ function montrerChiffresComptes() {
     tuileSimple('Nouveaux', nombre(nouveaux), '7 derniers jours'),
     tuileSimple('Actifs', nombre(actifs), `7 jours · ${pourcent(actifs, total)}`),
     tuileSimple('Avec un rôle', nombre(avecRole), 'ambassadeurs et admin'),
+    tuileSimple('Niveau le plus haut', nombre(Math.max(0, ...comptesCharges.map((c) => c.niveau_joueur || 0))),
+      `${nombre(comptesCharges.filter((c) => (c.niveau_joueur || 0) >= 2).length)} au niveau 2 ou plus`),
   );
+  // Combien de personnes à chaque niveau (1 à 10) : où les gens s'arrêtent sur le chemin du premier cadeau.
+  const parNiveau = Array.from({ length: 10 }, (_, i) => comptesCharges.filter((c) => c.niveau_joueur === i + 1).length);
+  const maxNiveau = Math.max(1, ...parNiveau);
+  $('repartition-niveaux').replaceChildren(
+    el('h2', {}, 'Niveaux'),
+    el('p', { classe: 'aide' }, 'Le premier cadeau s’ouvre au niveau 10 (12 000 points).'),
+    el('ul', { classe: 'liste barres' }, parNiveau.map((n, i) => (n || i === 0
+      ? ligneJauge(`Niveau ${i + 1}`, pluriel(n, 'personne', 'personnes'), n / maxNiveau) : null)).filter(Boolean)));
   // La répartition des connexions en une barre ; un clic sur une façon filtre la liste.
   const parts = ORDRE_CONNEXIONS.map((f) => [f, comptesCharges.filter((c) => connexionsDe(c).includes(f)).length]);
   const somme = parts.reduce((s, [, n]) => s + n, 0);
@@ -1125,7 +1187,7 @@ async function chargerJournal() {
 const MOMENTS = { bienvenue: 'Bienvenue (lendemain de l’arrivée, 19 h)',
   parti_sans_rien: 'Parti sans rien faire (3 h après, 1 fois par semaine)', absent_2: 'Absent depuis 3 jours (19 h)',
   absent_5: 'Absent depuis 7 jours (19 h)', absent_10: 'Absent depuis 14 jours (dernier message)',
-  serie: 'Série en danger (20 h)', niveau: 'Près du niveau suivant', defi: 'Rappel du défi du jour',
+  serie: 'Série en danger (20 h ; un jour manqué par semaine ne la casse pas)', niveau: 'Près du niveau suivant', defi: 'Rappel du défi du jour',
   mot_semaine: 'Mot de la semaine (dimanche, 18 h)' };
 /** Après 21 h et avant 7 h au Bénin, la plupart des gens dorment : l'envoi demande une confirmation de plus. */
 const SOIR_BENIN = 21;
