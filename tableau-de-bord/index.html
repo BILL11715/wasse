@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; connect-src 'self' https://82-70-229-144.sslip.io; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#0F6E6E">
 <title>Tableau de bord Wassè</title>
 <link rel="icon" href="../images/icone-192.png">
@@ -12,8 +13,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap">
 <link rel="stylesheet" href="../tableau.css?v=12">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
-<script src="../tableau.js?v=16" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
+<script src="../tableau.js?v=17" defer></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -426,6 +427,7 @@
       <h1>Interprètes</h1>
       <p class="intro">Les demandes partent toutes seules aux interprètes validés de la ville. À faire ici : valider les inscrits, et attribuer à la main les demandes sans interprète. Pas de paiement dans l’app.</p>
       <div class="tuiles petites" id="compteurs-relation"></div>
+      <div id="signalements-relation" class="carte" hidden></div>
       <div class="onglets" id="onglets-interpretes" role="tablist" aria-label="Demandes, interprètes ou anciennes fiches">
         <button type="button" role="tab" data-onglet="demandes" aria-selected="true">Demandes <b class="nb-onglet" hidden></b></button>
         <button type="button" role="tab" data-onglet="interpretes" aria-selected="false">Interprètes <b class="nb-onglet" hidden></b></button>

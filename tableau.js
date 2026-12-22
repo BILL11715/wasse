@@ -1694,6 +1694,29 @@ function montrerCompteursRelation() {
     'en moyenne, ce mois-ci'));
 }
 
+// Les signalements (audit du 22/12/2026, règle 1.2 d'Apple) : un interprète signale une demande, un client son
+// interprète. Le porteur regarde, puis suspend l'interprète ou supprime le compte si besoin.
+function montrerSignalements() {
+  const liste = relation.signalements || [];
+  const boite = $('signalements-relation');
+  boite.hidden = liste.length === 0;
+  if (!liste.length) {
+    boite.replaceChildren();
+    return;
+  }
+  const demandes = new Map(relation.demandes.map((d) => [d.id, d]));
+  boite.replaceChildren(
+    el('h2', {}, `Signalements (${liste.length})`),
+    el('ul', { classe: 'liste-simple' }, ...liste.map((s) => {
+      const d = demandes.get(s.demande_id);
+      const quoi = d ? `${d.ville}, demande de ${d.prenom}${d.interprete ? `, interprète ${d.interprete.prenom}` : ''}` : 'demande effacée';
+      return el('li', {},
+        el('b', {}, s.sens === 'par_client' ? 'Un client signale son interprète' : 'Un interprète signale une demande'),
+        el('span', {}, ` : « ${s.raison} »`),
+        el('span', { classe: 'discret' }, ` · ${quoi} · ${quand(s.cree_le)}`));
+    })));
+}
+
 function montrerInterpretes() {
   const enAttente = {
     demandes: relation.demandes.filter((d) => d.etat === 'sans_interprete').length,
@@ -1740,6 +1763,7 @@ async function chargerInterpretes() {
   relation = lu;
   fichesInterpretes = anciennes;
   montrerCompteursRelation();
+  montrerSignalements();
   montrerInterpretes();
 }
 
