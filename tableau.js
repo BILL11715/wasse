@@ -1227,12 +1227,24 @@ async function chargerJournal() {
 
 // --- Messages (notifications) -------------------------------------------------------------------------------
 
-// Les catégories absent_2, absent_5 et absent_10 gardent leur nom mais partent à J+3, J+7 et J+14 (app du 20/12/2026).
-const MOMENTS = { bienvenue: 'Bienvenue (lendemain de l’arrivée, 19 h)',
-  parti_sans_rien: 'Parti sans rien faire (3 h après, 1 fois par semaine)', absent_2: 'Absent depuis 3 jours (19 h)',
-  absent_5: 'Absent depuis 7 jours (19 h)', absent_10: 'Absent depuis 14 jours (dernier message)',
-  serie: 'Série en danger (20 h ; un jour manqué par semaine ne la casse pas)', niveau: 'Près du niveau suivant', defi: 'Rappel du défi du jour',
-  mot_semaine: 'Mot de la semaine (dimanche, 18 h)' };
+// Les messages automatiques, dans l'ordre du parcours. absent_2, absent_5 et absent_10 gardent leur nom mais partent à
+// J+3, J+7 et J+14 ; « retour » part du serveur (messages_auto.py), les autres sont préparés par le téléphone.
+const MOMENTS = {
+  bienvenue: { nom: 'Bienvenue', quand: 'Le lendemain de l’arrivée, à 19 h' },
+  parti_sans_rien: { nom: 'Parti sans rien traduire', quand: '3 heures après, une fois par semaine au plus' },
+  absent_2: { nom: 'Absent depuis 3 jours', quand: 'À 19 h' },
+  absent_5: { nom: 'Absent depuis 7 jours', quand: 'À 19 h' },
+  absent_10: { nom: 'Absent depuis 14 jours', quand: 'À 19 h' },
+  retour: { nom: 'Absent depuis 3 semaines et plus', quand: 'À 21, 30, 45 et 58 jours, vers 19 h au Bénin' },
+  mot_semaine: { nom: 'Le mot de la semaine', quand: 'Le dimanche à 18 h' },
+  defi: { nom: 'Rappel du défi', quand: 'À l’heure choisie par la personne, de moins en moins souvent s’il est ignoré' },
+  serie: { nom: 'Série à continuer', quand: 'À 20 h, si rien n’est fait ce jour-là' },
+  niveau: { nom: 'Tout près du niveau suivant', quand: 'À 19 h, à moins de 100 points du niveau' },
+};
+const ECRANS_MESSAGE = { '/seance': 'le défi du jour', '/cadeaux': 'les cadeaux', '/actualites': 'les actualités',
+  '/interprete': 'la demande d’interprète', '/mes-voix': 'les voix prêtées', '/demandes-pour-toi': 'les demandes',
+  '/espace-interprete': 'l’espace interprète', '/mes-demandes': 'ses demandes', '/devenir-interprete': 'devenir interprète' };
+const ETATS_PREVU = { prevu: ['Prévu', 'moyen'], parti: ['Parti', 'ok'], manque: ['Pas parti', 'ko'], coupe: ['Coupé', ''] };
 /** Après 21 h et avant 7 h au Bénin, la plupart des gens dorment : l'envoi demande une confirmation de plus. */
 const SOIR_BENIN = 21;
 const MATIN_BENIN = 7;
@@ -1265,6 +1277,21 @@ function mettreAJourApercu() {
   $('apercu-texte').textContent = texte || 'Texte du message';
   $('msg-compte-titre').textContent = `${titre.length}/60`;
   $('msg-compte-texte').textContent = `${texte.length}/180`;
+  $('msg-dire-champ').hidden = $('msg-ecran').value !== 'dire';
+}
+
+/** Où mène le message (« msg » : Écrire ; « auto » : la fenêtre des automatiques) : un écran, ou une phrase dite en fon. */
+function destination(prefixe) {
+  const choix = $(`${prefixe}-ecran`).value;
+  const dire = $(`${prefixe}-dire`).value.trim();
+  return choix === 'dire' ? { ecran: '/', dire } : { ecran: choix, dire: '' };
+}
+/** Ce qui ne va pas dans un message, ou null. */
+function problemeMessage({ titre, texte, dire }, choix) {
+  if (!titre || !texte) return 'Un titre et un texte, s’il vous plaît.';
+  if (`${titre}${texte}`.includes('\u2014')) return 'Pas de tiret long dans les messages.';
+  if (choix === 'dire' && !dire) return 'Écrivez la phrase en français que Wassè dira en fon.';
+  return null;
 }
 
 function heureBeninNombre() {
@@ -1276,8 +1303,9 @@ async function envoyerEssai() {
   const titre = $('msg-titre').value.trim();
   const texte = $('msg-texte').value.trim();
   const pseudo = $('msg-pseudo-essai').value.trim();
-  if (!titre || !texte) {
-    annoncer('Écrivez d’abord le titre et le texte.', 'ko');
+  const probleme = problemeMessage({ titre, texte, ...destination('msg') }, $('msg-ecran').value);
+  if (probleme) {
+    annoncer(probleme, 'ko');
     return;
   }
   if (!pseudo) {
@@ -1290,7 +1318,7 @@ async function envoyerEssai() {
   bouton.disabled = true;
   try {
     const r = await appel('/admin/notifications/essai', { methode: 'POST',
-      corps: { pseudo, titre, texte, ecran: $('msg-ecran').value } });
+      corps: { pseudo, titre, texte, ...destination('msg') } });
     annoncer(`Essai envoyé à ${pluriel(r.envoyees, 'téléphone', 'téléphones')} de ${pseudo}.`);
   } catch (err) {
     annoncer(`Essai impossible : ${err.message}`, 'ko');
@@ -1308,8 +1336,9 @@ async function envoyerMessage(e) {
   e.preventDefault();
   const titre = $('msg-titre').value.trim();
   const texte = $('msg-texte').value.trim();
-  if (`${titre}${texte}`.includes('\u2014')) {
-    annoncer('Pas de tiret long dans les messages.', 'ko');
+  const probleme = problemeMessage({ titre, texte, ...destination('msg') }, $('msg-ecran').value);
+  if (probleme) {
+    annoncer(probleme, 'ko');
     return;
   }
   await mettreAJourVises();
@@ -1327,10 +1356,11 @@ async function envoyerMessage(e) {
   bouton.disabled = true; // un seul envoi à la fois (le même message redemandé dans la minute ne repart pas)
   try {
     await appel('/admin/notifications/envoyer', { methode: 'POST',
-      corps: { filtre: filtreMessage(), titre, texte, ecran: $('msg-ecran').value, actualite: $('msg-actualite').checked } });
+      corps: { filtre: filtreMessage(), titre, texte, ...destination('msg'), actualite: $('msg-actualite').checked } });
     annoncer(`Message parti vers ${pluriel(n, 'téléphone', 'téléphones')}${$('msg-actualite').checked ? ', et ajouté aux actualités' : ''}.`);
     $('msg-titre').value = '';
     $('msg-texte').value = '';
+    $('msg-dire').value = '';
     $('msg-actualite').checked = false;
     mettreAJourApercu();
     setTimeout(() => void chargerMessages(), 3000);
@@ -1341,43 +1371,221 @@ async function envoyerMessage(e) {
   }
 }
 
-async function basculerPhrase(p) {
-  try {
-    await appel(`/admin/notifications/phrases/${encodeURIComponent(p.id)}`, { methode: 'PATCH',
-      corps: { active: !p.active } });
-    await chargerMessages();
-  } catch (err) {
-    annoncer(`Impossible : ${err.message}`, 'ko');
+/** Les trois volets de la page Messages. */
+function choisirVoletMessages(nom) {
+  for (const b of document.querySelectorAll('#onglets-messages [role=tab]')) {
+    b.setAttribute('aria-selected', b.dataset.onglet === nom ? 'true' : 'false');
   }
+  for (const p of document.querySelectorAll('[data-page=messages] [data-panneau]')) p.hidden = p.dataset.panneau !== nom;
 }
 
-async function modifierPhrase(p) {
-  const titre = prompt('Titre :', p.titre);
-  if (titre === null) return;
-  const texte = prompt('Texte :', p.texte);
-  if (texte === null) return;
-  try {
-    await appel(`/admin/notifications/phrases/${encodeURIComponent(p.id)}`, { methode: 'PATCH',
-      corps: { titre: titre.trim(), texte: texte.trim() } });
-    annoncer('Phrase modifiée.');
-    await chargerMessages();
-  } catch (err) {
-    annoncer(`Impossible : ${err.message}`, 'ko');
-  }
+// La fenêtre des messages automatiques : une phrase d'un moment, ou un message daté. { genre, id, categorie }.
+let autoEnCours = null;
+const cheminAuto = (genre, id = '') => `/admin/notifications/${genre === 'prevu' ? 'prevus' : 'phrases'}${id ? `/${encodeURIComponent(id)}` : ''}`;
+
+function mettreAJourDialogue() {
+  const titre = $('auto-titre').value;
+  const texte = $('auto-texte').value;
+  $('auto-compte-titre').textContent = `${titre.length}/60`;
+  $('auto-compte-texte').textContent = `${texte.length}/180`;
+  $('auto-apercu-titre').textContent = titre || 'Titre';
+  $('auto-apercu-texte').textContent = texte || 'Texte du message';
+  $('auto-dire-champ').hidden = $('auto-ecran').value !== 'dire';
 }
 
-async function ajouterPhrase(e) {
+/** Ouvre la fenêtre : m est la phrase ou le message daté à changer, ou null pour un nouveau. */
+function ouvrirDialogueAuto(genre, m, categorie) {
+  autoEnCours = { genre, id: m?.id || null, categorie, active: m ? m.active : true };
+  const moment = MOMENTS[categorie];
+  $('titre-dialogue-auto').textContent = genre === 'prevu' ? (m ? 'Message de fête' : 'Nouveau jour de fête') : moment.nom;
+  $('auto-aide').textContent = genre === 'prevu' ? (m?.note || 'Il part tout seul ce jour-là, à tous les téléphones qui acceptent les messages.')
+    : `${moment.quand}.${categorie === 'serie' ? ' {serie} devient le nombre de jours.' : ''}${categorie === 'niveau' ? ' {points} devient le nombre de points.' : ''}`;
+  $('auto-quand').hidden = genre !== 'prevu';
+  $('auto-jour').required = genre === 'prevu';
+  $('auto-jour').value = m?.jour || '';
+  $('auto-heure').value = String(m?.heure ?? 10);
+  $('auto-titre').value = m?.titre || '';
+  $('auto-texte').value = m?.texte || '';
+  $('auto-ecran').value = m?.dire ? 'dire' : (m?.ecran || (['serie', 'niveau', 'defi'].includes(categorie) ? '/seance' : '/'));
+  // Un écran que la liste ne connaît pas (choisi ailleurs) : l'accueil plutôt qu'un choix vide, que le serveur refuse.
+  if ($('auto-ecran').selectedIndex < 0) $('auto-ecran').value = '/';
+  // Le rappel du défi ouvre toujours la séance, dans l'app.
+  if (categorie === 'defi') $('auto-ecran').value = '/seance';
+  $('auto-ecran').disabled = categorie === 'defi';
+  $('auto-dire').value = m?.dire || '';
+  $('auto-supprimer').hidden = !m;
+  $('auto-erreur').hidden = true;
+  mettreAJourDialogue();
+  $('dialogue-auto').showModal();
+}
+
+/** celui : le message dont le serveur vient de répondre ; un autre a pu être ouvert pendant l'attente. */
+function fermerDialogue(celui) {
+  if (autoEnCours === celui) $('dialogue-auto').close();
+}
+
+function erreurDialogue(texte, celui = autoEnCours) {
+  if (!$('dialogue-auto').open || autoEnCours !== celui) {  // l'erreur se dit alors dans la page
+    annoncer(texte, 'ko');
+    return;
+  }
+  $('auto-erreur').textContent = texte;
+  $('auto-erreur').hidden = false;
+}
+
+async function enregistrerAuto(e) {
   e.preventDefault();
-  try {
-    await appel('/admin/notifications/phrases', { methode: 'POST', corps: { categorie: $('phrase-categorie').value,
-      titre: $('phrase-titre').value.trim(), texte: $('phrase-texte').value.trim() } });
-    $('phrase-titre').value = '';
-    $('phrase-texte').value = '';
-    annoncer('Phrase ajoutée. Les téléphones la recevront à leur prochaine ouverture.');
-    await chargerMessages();
-  } catch (err) {
-    annoncer(`Impossible d’ajouter : ${err.message}`, 'ko');
+  const celui = autoEnCours;
+  const { genre, id, categorie, active } = celui;
+  const corps = { titre: $('auto-titre').value.trim(), texte: $('auto-texte').value.trim(), ...destination('auto'),
+    ...(genre === 'prevu' ? { jour: $('auto-jour').value, heure: Number($('auto-heure').value) } : id ? {} : { categorie }) };
+  const probleme = problemeMessage(corps, $('auto-ecran').value);
+  if (probleme) {
+    erreurDialogue(probleme);
+    return;
   }
+  $('auto-enregistrer').disabled = true;
+  try {
+    await appel(cheminAuto(genre, id), { methode: id ? 'PATCH' : 'POST', corps });
+  } catch (err) {
+    erreurDialogue(`Impossible : ${err.message}`, celui);
+    return;
+  } finally {
+    $('auto-enregistrer').disabled = false;
+  }
+  fermerDialogue(celui);
+  annoncer(!active ? 'Enregistré, mais il est coupé : touchez « Remettre » pour qu’il parte.'
+    : genre === 'prevu' ? 'Enregistré. Il partira tout seul ce jour-là.'
+      : categorie === 'retour' ? 'Enregistré. Le serveur l’enverra aux prochains absents.'
+        : 'Enregistré. Les téléphones le recevront à leur prochaine ouverture.');
+  await relireMessages();
+}
+
+/** Relit la page après un changement réussi : si la lecture rate, le changement, lui, est bien fait. */
+async function relireMessages() {
+  try {
+    await chargerMessages();
+  } catch {
+    annoncer('C’est fait, mais la liste n’a pas pu être relue : touchez Actualiser.', 'ko');
+  }
+}
+
+async function supprimerAuto() {
+  const celui = autoEnCours;
+  const { genre, id } = celui;
+  if (!confirm('Supprimer ce message pour de bon ? Pour l’arrêter seulement, choisissez plutôt « Couper ».')) return;
+  try {
+    await appel(cheminAuto(genre, id), { methode: 'DELETE' });
+  } catch (err) {
+    erreurDialogue(`Impossible : ${err.message}`, celui);
+    return;
+  }
+  fermerDialogue(celui);
+  annoncer('Message supprimé.');
+  await relireMessages();
+}
+
+async function basculerAuto(genre, m) {
+  try {
+    await appel(cheminAuto(genre, m.id), { methode: 'PATCH', corps: { active: !m.active } });
+  } catch (err) {
+    annoncer(`Impossible : ${err.message}`, 'ko');
+    return;
+  }
+  // Une phrase préparée par le téléphone peut déjà y être prévue : elle s'arrête à la prochaine ouverture de l'app.
+  annoncer(!m.active ? 'Remis en marche.' : genre === 'phrase' && m.categorie !== 'retour'
+    ? 'Coupé : les téléphones l’arrêteront à leur prochaine ouverture.' : 'Coupé : il ne partira plus.');
+  await relireMessages();
+}
+
+/** Un message automatique : ce que le téléphone montre, où il mène, et de quoi le changer. */
+function carteAuto(genre, m, categorie, ...infos) {
+  const mene = m.dire ? `Fait entendre « ${m.dire} » en fon` : ECRANS_MESSAGE[m.ecran] ? `Ouvre ${ECRANS_MESSAGE[m.ecran]}` : null;
+  const modifiable = genre !== 'prevu' || m.etat !== 'parti';
+  return el('article', { classe: `msg-auto${m.active ? '' : ' inactive'}`, 'data-id': m.id },
+    el('strong', {}, m.titre), el('p', {}, m.texte),
+    el('p', { classe: 'discret' }, [...infos, mene].filter(Boolean).join(' · ')),
+    modifiable ? el('div', { classe: 'boutons' },
+      el('button', { type: 'button', classe: 'petit secondaire', onclick: () => ouvrirDialogueAuto(genre, m, categorie) }, 'Modifier'),
+      el('button', { type: 'button', classe: `petit ${m.active ? 'danger' : ''}`, onclick: () => void basculerAuto(genre, m) },
+        m.active ? 'Couper' : 'Remettre')) : null);
+}
+
+function carteMoment(cle, phrases, resume, ouverts) {
+  const { nom, quand: regle } = MOMENTS[cle];
+  const siennes = phrases.filter((p) => p.categorie === cle);
+  const actives = siennes.filter((p) => p.active);
+  const coupees = siennes.filter((p) => !p.active);
+  const retours = siennes.reduce((n, p) => n + p.ouvertures, 0);
+  const envois = resume?.moments.find((m) => m.categorie === cle)?.envois;
+  const retoursDe = (p) => pluriel(p.ouvertures, 'retour', 'retours');
+  const partis = envois === null || envois === undefined ? '' : `${pluriel(envois, 'envoi', 'envois')} · `;
+  return el('details', { classe: 'moment', 'data-moment': cle, open: ouverts.has(cle) },
+    el('summary', {}, el('span', {}, el('strong', {}, nom), el('small', {}, regle)),
+      el('span', { classe: 'compte-moment' }, el('b', { classe: actives.length ? '' : 'ko' }, pluriel(actives.length, 'phrase', 'phrases')),
+        el('small', {}, `${partis}${pluriel(retours, 'retour', 'retours')}`))),
+    el('div', { classe: 'phrases-moment' }, ...actives.map((p) => carteAuto('phrase', p, cle, retoursDe(p))),
+      actives.length ? null : el('p', { classe: 'discret' }, 'Rien ne part à ce moment : ajoutez une phrase.')),
+    el('button', { type: 'button', classe: 'petit', onclick: () => ouvrirDialogueAuto('phrase', null, cle) }, '+ Ajouter une phrase'),
+    coupees.length ? el('details', { classe: 'coupees', 'data-moment': `${cle}-coupees`, open: ouverts.has(`${cle}-coupees`) },
+      el('summary', {}, `Phrases coupées (${coupees.length})`),
+      el('div', { classe: 'phrases-moment' }, ...coupees.map((p) => carteAuto('phrase', p, cle, retoursDe(p))))) : null);
+}
+
+const jourLong = (jour) => new Date(`${jour}T12:00:00Z`).toLocaleDateString('fr-FR',
+  { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+function montrerAutomatiques(resume, phrases, campagnes) {
+  const zone = $('auto-moments');
+  const panneau = zone.closest('[data-panneau]');
+  const ouverts = new Set([...panneau.querySelectorAll('details[data-moment][open]')].map((d) => d.dataset.moment));
+  // Tout est refait : au clavier, le focus revient ensuite sur la carte qui l'avait.
+  const carteActive = document.activeElement?.closest?.('.msg-auto')?.dataset.id;
+  const rendreLeFocus = () => {
+    const bouton = carteActive && panneau.querySelector(`.msg-auto[data-id="${CSS.escape(carteActive)}"] button`);
+    if (!bouton) return;
+    // « Couper » range la carte dans une liste repliée : elle s'ouvre, sinon le bouton ne peut pas avoir le focus.
+    for (let d = bouton.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+    bouton.focus({ preventScroll: true });
+  };
+  // Un serveur pas encore à jour ignorerait « Une phrase dite en fon » sans le dire.
+  for (const id of ['msg-ecran', 'auto-ecran']) $(id).querySelector('option[value=dire]').disabled = !resume;
+  $('nouveau-prevu').disabled = !resume;
+  zone.replaceChildren(...Object.keys(MOMENTS).map((cle) => carteMoment(cle, phrases, resume, ouverts)));
+  const etat = $('auto-etat');
+  if (!resume) {
+    etat.textContent = 'Serveur à mettre à jour';
+    etat.className = 'pastille moyen';
+    $('auto-tuiles').replaceChildren();
+    $('auto-prevus').replaceChildren(el('p', { classe: 'discret' }, 'Mettez le serveur à jour pour voir les jours de fête.'));
+    rendreLeFocus();
+    return;
+  }
+  etat.textContent = resume.actif ? 'En marche' : 'Coupés sur le serveur';
+  etat.className = `pastille ${resume.actif ? 'ok' : 'ko'}`;
+  const retours = phrases.reduce((n, p) => n + p.ouvertures, 0);
+  $('auto-tuiles').replaceChildren(
+    tuileSimple('Téléphones qui les reçoivent', nombre(resume.telephones), 'vus depuis moins de 60 jours'),
+    tuileSimple('Absents depuis 3 semaines', nombre(resume.absents.plus_de_20), 'relancés par le serveur'),
+    tuileSimple('Phrases en marche', nombre(phrases.filter((p) => p.active).length), 'elles changent à chaque fois'),
+    tuileSimple('Retours en 30 jours', nombre(retours), 'messages touchés'));
+  const carte = (m) => {
+    const [mot, couleur] = ETATS_PREVU[m.etat];
+    const c = m.campagne_id ? campagnes.find((x) => x.id === m.campagne_id) : null;
+    return el('div', { classe: 'prevu' },
+      el('div', { classe: 'prevu-tete' }, el('b', {}, `${jourLong(m.jour)}, ${m.heure} h`), el('span', { classe: `pastille ${couleur}` }, mot)),
+      m.note && m.etat !== 'parti' ? el('p', { classe: 'note-prevu' }, m.note) : null,
+      carteAuto('prevu', m, null, c ? `${pluriel(c.envoyees, 'téléphone', 'téléphones')}, ${pluriel(c.ouvertes, 'retour', 'retours')}` : null));
+  };
+  // Un jour coupé dont la date est passée ne peut plus partir : il rejoint les autres jours passés (heure du Bénin).
+  const aujourdhui = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
+  const estPasse = (m) => ['parti', 'manque'].includes(m.etat) || m.jour < aujourdhui;
+  const passes = resume.prevus.filter(estPasse).reverse();
+  const futurs = resume.prevus.filter((m) => !estPasse(m));
+  $('auto-prevus').replaceChildren(...(futurs.length ? futurs.map(carte) : [el('p', { classe: 'discret' }, 'Aucune fête à venir.')]),
+    ...(passes.length ? [el('details', { classe: 'coupees', 'data-moment': 'passes', open: ouverts.has('passes') },
+      el('summary', {}, `Déjà passés (${passes.length})`), ...passes.map(carte))] : []));
+  rendreLeFocus();
 }
 
 /** Ce que montre la colonne « Envoyés » : le nombre une fois terminée, « interrompue » si le serveur a redémarré
@@ -1391,27 +1599,17 @@ function etatCampagne(c) {
 async function chargerMessages() {
   heureBenin();
   mettreAJourApercu();
-  if (!$('phrase-categorie').options.length) {
-    for (const [cle, nom] of Object.entries(MOMENTS)) $('phrase-categorie').append(el('option', { value: cle }, nom));
-  }
-  const [campagnes, phrases] = await Promise.all([appel('/admin/notifications/campagnes'),
-    appel('/admin/notifications/phrases'), mettreAJourVises()]);
+  const [campagnes, phrases, resume] = await Promise.all([appel('/admin/notifications/campagnes'),
+    appel('/admin/notifications/phrases'), appel('/admin/notifications/automatiques').catch((err) => {
+      if (err.statut === 404) return null;  // serveur pas encore à jour : les phrases seules
+      throw err;
+    }), mettreAJourVises()]);
   const lignes = campagnes.campagnes.map((c) => cellules(quand(c.cree_le),
     el('td', { classe: 'plein' }, el('strong', {}, c.titre), el('br'), el('span', { classe: 'discret' }, c.texte)),
     nb(nombre(c.visees)), nb(etatCampagne(c)),
     nb(nombre(c.ouvertes)), nb(c.envoyees ? `${Math.round((100 * c.ouvertes) / c.envoyees)} %` : '–')));
   $('campagnes').replaceChildren(...(lignes.length ? lignes : [vide(6, 'Aucun message envoyé pour l’instant.')]));
-  const tri = [...phrases.phrases].sort((a, b) => Object.keys(MOMENTS).indexOf(a.categorie)
-    - Object.keys(MOMENTS).indexOf(b.categorie));
-  $('phrases-messages').replaceChildren(...tri.map((p) => {
-    const ligne = cellules(MOMENTS[p.categorie] || p.categorie, p.titre, el('td', { classe: 'plein' }, p.texte), nombre(p.ouvertures),
-      actions(
-        el('button', { type: 'button', classe: 'petit secondaire', onclick: () => void modifierPhrase(p) }, 'Modifier'),
-        el('button', { type: 'button', classe: p.active ? 'petit danger' : 'petit',
-          onclick: () => void basculerPhrase(p) }, p.active ? 'Désactiver' : 'Réactiver')));
-    if (!p.active) ligne.classList.add('inactive');
-    return ligne;
-  }));
+  montrerAutomatiques(resume, phrases.phrases, campagnes.campagnes);
 }
 
 // --- Actualités (GET, POST, PATCH et DELETE /admin/actualites) ------------------------------------------------
@@ -1949,6 +2147,8 @@ async function charger(forcer = false) {
   const page = pageCourante();
   const changeDePage = charger.derniere !== page;
   charger.derniere = page;
+  // La fenêtre d'un message automatique ne survit pas à sa page : invisible, elle bloquerait tout le tableau.
+  if (changeDePage && $('dialogue-auto').open) $('dialogue-auto').close();
   for (const s of document.querySelectorAll('.page')) s.hidden = s.dataset.page !== page;
   const parent = OUTILS_GERER.includes(page) ? 'gerer' : page;
   for (const a of document.querySelectorAll('.menu > a')) {
@@ -2019,7 +2219,16 @@ document.addEventListener('DOMContentLoaded', () => {
   $('formulaire-message').addEventListener('submit', (e) => void envoyerMessage(e));
   $('msg-essai').addEventListener('click', () => void envoyerEssai());
   $('msg-pseudo-essai').value = localStorage.getItem(CLE_PSEUDO_ESSAI) || '';
-  $('formulaire-phrase').addEventListener('submit', (e) => void ajouterPhrase(e));
+  for (const b of document.querySelectorAll('#onglets-messages [role=tab]')) {
+    b.addEventListener('click', () => choisirVoletMessages(b.dataset.onglet));
+  }
+  for (let h = MATIN_BENIN; h <= SOIR_BENIN; h += 1) $('auto-heure').append(el('option', { value: h }, `${h} h`));
+  $('formulaire-auto').addEventListener('submit', (e) => void enregistrerAuto(e));
+  $('formulaire-auto').addEventListener('input', mettreAJourDialogue);
+  $('auto-annuler').addEventListener('click', () => $('dialogue-auto').close());
+  $('auto-supprimer').addEventListener('click', () => void supprimerAuto());
+  $('nouveau-prevu').addEventListener('click', () => ouvrirDialogueAuto('prevu', null, null));
+  $('msg-ecran').addEventListener('change', mettreAJourApercu);
   $('formulaire-versions').addEventListener('submit', (e) => void enregistrerVersions(e));
   $('telecharger-notes').addEventListener('click', (e) => void telecharger('/admin/export/notes.csv',
     `wasse-notes-${new Date().toISOString().slice(0, 10)}.csv`, e.currentTarget));

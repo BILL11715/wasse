@@ -12,9 +12,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap">
-<link rel="stylesheet" href="../tableau.css?v=12">
+<link rel="stylesheet" href="../tableau.css?v=14">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
-<script src="../tableau.js?v=18" defer></script>
+<script src="../tableau.js?v=21" defer></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -297,7 +297,29 @@
     <section class="page" data-page="messages" hidden>
       <a class="retour" href="#gerer">‹ Gérer</a>
       <h1>Messages</h1>
-      <div class="carte">
+      <div class="onglets" id="onglets-messages" role="tablist" aria-label="Automatiques, écrire ou envoyés">
+        <button type="button" role="tab" data-onglet="auto" aria-selected="true">Automatiques</button>
+        <button type="button" role="tab" data-onglet="ecrire" aria-selected="false">Écrire</button>
+        <button type="button" role="tab" data-onglet="envoyes" aria-selected="false">Envoyés</button>
+      </div>
+      <div class="panneau" data-panneau="auto">
+        <div class="carte">
+          <div class="entete-carte"><h2>Ce qui part tout seul</h2><span class="pastille" id="auto-etat">…</span></div>
+          <p class="aide">Vous n’avez rien à faire. Seuls les téléphones qui ont dit oui aux messages les reçoivent, un par jour au plus.</p>
+          <div class="tuiles petites" id="auto-tuiles"></div>
+        </div>
+        <div class="carte">
+          <h2>Selon ce que fait la personne</h2>
+          <p class="aide">Touchez un moment pour voir, changer ou ajouter ses phrases. « Retours » : messages touchés en 30 jours.</p>
+          <div id="auto-moments" class="moments"></div>
+        </div>
+        <div class="carte">
+          <div class="entete-carte"><h2>Jours de fête</h2><button type="button" class="petit" id="nouveau-prevu">+ Ajouter</button></div>
+          <p class="aide">Le même message pour tout le monde, le jour dit. Ce jour-là, rien d’autre ne part, sauf le rappel du défi.</p>
+          <div id="auto-prevus" class="prevus"></div>
+        </div>
+      </div>
+      <div class="carte" data-panneau="ecrire" hidden>
         <h2>Écrire un message</h2>
         <p class="aide">Une notification sur les téléphones qui l’acceptent. Tutoyer, rester gentil, pas de tiret long.</p>
         <form id="formulaire-message" class="pile-form">
@@ -336,13 +358,17 @@
           <label>En le touchant, ouvrir
             <select id="msg-ecran">
               <option value="/">L’accueil</option>
+              <option value="dire">Une phrase dite en fon</option>
               <option value="/seance">Le défi du jour</option>
               <option value="/cadeaux">Les cadeaux</option>
               <option value="/actualites">Les actualités</option>
               <option value="/interprete">Demander un interprète</option>
+              <option value="/devenir-interprete">Devenir interprète</option>
               <option value="/mes-voix">Mes voix prêtées</option>
             </select>
           </label>
+          <label id="msg-dire-champ" hidden>Phrase en français, que Wassè dira en fon
+            <input id="msg-dire" maxlength="100" placeholder="Joyeux Noël"></label>
           <label class="case"><input id="msg-actualite" type="checkbox"> Ajouter aussi aux actualités</label>
           <div class="apercu" aria-label="Aperçu de la notification">
             <img src="../images/icone-192.png" alt="" width="36" height="36">
@@ -359,23 +385,49 @@
           </div>
         </form>
       </div>
-      <div class="carte">
+      <div class="carte" data-panneau="envoyes" hidden>
         <h2>Messages envoyés</h2>
         <div class="enveloppe-table defile"><table class="table-cartes"><thead><tr><th>Quand</th><th>Message</th><th>Visés</th><th>Envoyés</th><th>Ouverts</th><th>Taux</th></tr></thead>
           <tbody id="campagnes"></tbody></table></div>
       </div>
-      <details class="carte plus">
-        <summary>Phrases des messages automatiques</summary>
-        <p class="aide">Le téléphone les choisit seul. « Ouvertes » : retours en 30 jours. {serie} et {points} sont remplacés.</p>
-        <form id="formulaire-phrase" class="ligne-form">
-          <select id="phrase-categorie" aria-label="Moment"></select>
-          <input id="phrase-titre" maxlength="60" required placeholder="Titre">
-          <input id="phrase-texte" maxlength="180" required placeholder="Texte" class="large">
-          <button type="submit">Ajouter</button>
+      <dialog class="dialogue" id="dialogue-auto" aria-labelledby="titre-dialogue-auto">
+        <form id="formulaire-auto" class="pile-form">
+          <h2 id="titre-dialogue-auto">Modifier</h2>
+          <p class="aide" id="auto-aide"></p>
+          <div class="ligne-form" id="auto-quand">
+            <label>Jour <input id="auto-jour" type="date"></label>
+            <label>Heure au Bénin <select id="auto-heure"></select></label>
+          </div>
+          <label>Titre <span class="discret" id="auto-compte-titre">0/60</span>
+            <input id="auto-titre" maxlength="60" required></label>
+          <label>Texte <span class="discret" id="auto-compte-texte">0/180</span>
+            <textarea id="auto-texte" maxlength="180" rows="3" required></textarea></label>
+          <label>En le touchant, ouvrir
+            <select id="auto-ecran">
+              <option value="/">L’accueil</option>
+              <option value="dire">Une phrase dite en fon</option>
+              <option value="/seance">Le défi du jour</option>
+              <option value="/cadeaux">Les cadeaux</option>
+              <option value="/actualites">Les actualités</option>
+              <option value="/interprete">Demander un interprète</option>
+              <option value="/devenir-interprete">Devenir interprète</option>
+              <option value="/mes-voix">Mes voix prêtées</option>
+            </select>
+          </label>
+          <label id="auto-dire-champ" hidden>Phrase en français, que Wassè dira en fon
+            <input id="auto-dire" maxlength="100" placeholder="Joyeux Noël"></label>
+          <div class="apercu" aria-label="Aperçu de la notification">
+            <img src="../images/icone-192.png" alt="" width="36" height="36">
+            <div><strong id="auto-apercu-titre">Titre</strong><span id="auto-apercu-texte">Texte du message</span></div>
+          </div>
+          <p class="erreur-dialogue" id="auto-erreur" role="alert" hidden></p>
+          <div class="boutons">
+            <button type="submit" id="auto-enregistrer">Enregistrer</button>
+            <button type="button" class="secondaire" id="auto-annuler">Annuler</button>
+            <button type="button" class="danger" id="auto-supprimer">Supprimer</button>
+          </div>
         </form>
-        <div class="enveloppe-table defile"><table class="table-cartes"><thead><tr><th>Moment</th><th>Titre</th><th>Texte</th><th>Ouvertes</th><th>Actions</th></tr></thead>
-          <tbody id="phrases-messages"></tbody></table></div>
-      </details>
+      </dialog>
     </section>
 
     <!-- Actualités (cloche de l'Accueil dans l'app) -->

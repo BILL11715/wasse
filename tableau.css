@@ -315,6 +315,45 @@ td.trace { font-family: ui-monospace, Consolas, monospace; font-size: 12px; over
 .actu .carte-tel.epinglee { border-color: var(--ocre); }
 .lien-actu { margin: -4px 0 0; overflow-wrap: anywhere; }
 
+/* Messages : les automatiques par moment, puis les jours de fête */
+.panneau { display: grid; gap: inherit; min-width: 0; }
+.entete-carte { display: flex; flex-wrap: wrap; gap: 8px 12px; justify-content: space-between; align-items: center; }
+.entete-carte h2 { margin: 0; }
+.moments { display: grid; }
+.moment { border-top: 1px solid var(--ligne); }
+.moment > summary { cursor: pointer; list-style: none; display: flex; gap: 12px; justify-content: space-between;
+  align-items: center; padding: 12px 0; min-height: 44px; }
+.moment > summary::-webkit-details-marker { display: none; }
+.moment > summary::after { content: "+"; font-size: 22px; font-weight: 800; color: var(--lagune); width: 16px;
+  text-align: center; flex: none; }
+.moment[open] > summary::after { content: "−"; }
+.moment summary small { display: block; color: var(--gris); font-size: 13px; font-weight: 400; }
+.moment > summary > span:first-child { flex: 1; min-width: 0; }
+.compte-moment { text-align: right; flex: none; font-variant-numeric: tabular-nums; }
+.compte-moment .ko { color: var(--rouge); }
+.phrases-moment { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  margin-bottom: 12px; }
+.moment > button { margin-bottom: 14px; }
+.msg-auto { display: grid; gap: 4px; align-content: start; padding: 12px 14px; border-radius: 14px;
+  background: var(--creme); border: 1px solid var(--ligne); min-width: 0; overflow-wrap: anywhere; }
+.msg-auto p { margin: 0; }
+.msg-auto .boutons { margin-top: 6px; }
+.msg-auto.inactive { opacity: .7; }
+.coupees { margin-bottom: 14px; }
+.coupees > summary { cursor: pointer; color: var(--gris); font-weight: 700; font-size: 14px; padding: 8px 0; }
+.prevus { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); align-items: start; }
+.prevus .coupees { grid-column: 1 / -1; display: grid; gap: 14px; }
+.prevu { display: grid; gap: 6px; min-width: 0; }
+.prevu-tete { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: space-between; align-items: center; }
+.prevu-tete b::first-letter { text-transform: uppercase; }
+.note-prevu { margin: 0; font-size: 13px; color: var(--ocre-fonce); }
+.dialogue { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border: 0;
+  border-radius: 20px; padding: 20px; background: var(--blanc); color: var(--encre); }
+.dialogue::backdrop { background: rgba(10, 30, 40, .5); }
+.dialogue h2 { margin: 0; }
+.erreur-dialogue { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--rouge-clair); color: var(--rouge);
+  font-weight: 600; }
+
 /* Interprètes : deux onglets, une carte par fiche */
 .onglets { display: flex; gap: 6px; padding: 4px; background: var(--sable); border-radius: 999px; justify-self: start;
   max-width: 100%; }
