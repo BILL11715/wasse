@@ -323,7 +323,8 @@ const NOMS_STATUTS = { entrainement: 'Entraînement', en_ecoute: 'En écoute', e
   remplacee: 'Remplacée' };
 const NOMS_ACTIONS = { voix_validee: 'Voix validée', voix_refusee: 'Voix refusée', voix_confirmee: 'Voix confirmée', compte_supprime: 'Compte supprimé',
   texte_corrige: 'Texte fon corrigé', role_donne: 'Rôle donné', role_retire: 'Rôle retiré', pause: 'Mise en pause',
-  reprise: 'Reprise', niveau: 'Niveau changé', code_cree: 'Code créé', decision_annulee: 'Décision annulée',
+  reprise: 'Reprise', niveau: 'Niveau changé', niveau_change: 'Niveau changé', activation: 'Droits activés',
+  telephone_retire: 'Téléphone retiré', invitation_annulee: 'Invitation annulée', code_cree: 'Code créé', decision_annulee: 'Décision annulée',
   decision_auto: 'Décision automatique', cadeau_valide: 'Cadeau validé', cadeau_refuse: 'Cadeau refusé',
   cadeau_envoye: 'Cadeau envoyé', cadeau_annule: 'Cadeau annulé', alerte_voix_admin_contestee: 'Voix de l’admin contestée' };
 
@@ -1044,11 +1045,24 @@ async function chargerVoix() {
 
 // --- Équipe : administrateurs et ambassadeurs -------------------------------------------------------------------------------------------
 
+/** Le code affiché ne se relit pas : il n'est caché que si c'est celui de cette personne. */
+function cacherLeCodeDe(pseudo) {
+  const zone = $('code-ambassadeur');
+  if (zone.dataset.pseudo === pseudo) zone.hidden = true;
+}
+
+/** « nommé par Yao », pour voir ceux qu'un administrateur a nommés, même après son retrait. */
+function parQuiNomme(p) {
+  if (p.nomme_par === undefined || p.nomme_par === 'pc' || p.nomme_par === 'tableau') return '';
+  return p.nomme_par ? `, nommé par ${p.nomme_par}` : ', nommé par une personne qui n’a plus de rôle';
+}
+
 async function agirPersonne(pseudo, action, libelle) {
   if (!confirm(`${libelle} pour ${pseudo} ?`)) return;
   try {
     await appel(`/admin/personnes/${encodeURIComponent(pseudo)}/${action}`, { methode: 'POST' });
     annoncer(`${libelle} : fait pour ${pseudo}.`);
+    if (action === 'pause' || action === 'retirer') cacherLeCodeDe(pseudo); // le serveur a annulé son code
     oublierDonnees();
     await chargerAmbassadeurs();
   } catch (e) {
@@ -1071,7 +1085,7 @@ async function chargerAmbassadeurs() {
         : el('button', { type: 'button', classe: 'petit secondaire', onclick: () => void agirPersonne(p.pseudo, 'pause', 'Mise en pause') }, 'Pause'),
       estAdmin ? null : el('button', { type: 'button', classe: 'petit secondaire', onclick: () => void agirPersonne(p.pseudo, p.niveau === 2 ? 'niveau-1' : 'niveau-2', p.niveau === 2 ? 'Passage au niveau 1' : 'Passage au niveau 2') }, p.niveau === 2 ? 'Niveau 1' : 'Niveau 2'),
       el('button', { type: 'button', classe: 'petit danger', onclick: () => void agirPersonne(p.pseudo, 'retirer', 'Retrait du rôle') }, 'Retirer'));
-    corps.append(cellules(p.pseudo, p.commune || '–', `${NOMS_ROLES[p.role] || p.role}${p.niveau && !estAdmin ? ` (niv. ${p.niveau})` : ''}`,
+    corps.append(cellules(p.pseudo, p.commune || '–', `${NOMS_ROLES[p.role] || p.role}${p.niveau && !estAdmin ? ` (niv. ${p.niveau})` : ''}${parQuiNomme(p)}`,
       p.en_pause ? 'En pause' : 'Actif', nb(nombre(p.avis_donnes)),
       nb(p.taux_accord === null || p.taux_accord === undefined ? '–' : `${Math.round(p.taux_accord * 100)} %`),
       quand(p.derniere_activite), boutons));
@@ -1083,7 +1097,7 @@ async function annulerInvitation(pseudo) {
   try {
     await appel(`/admin/invitations/${encodeURIComponent(pseudo)}/annuler`, { methode: 'POST' });
     annoncer(`Le code de ${pseudo} ne vaut plus rien.`);
-    $('code-ambassadeur').hidden = true;
+    cacherLeCodeDe(pseudo);
     await chargerAmbassadeurs();
   } catch (e) {
     annoncer(`Impossible : ${e.message}`, 'ko');
@@ -1112,6 +1126,7 @@ async function nommerAmbassadeur(e) {
       : await appel('/admin/ambassadeurs/inviter', { methode: 'POST', corps: { pseudo, niveau: Number(choix) } });
     const zone = $('code-ambassadeur');
     zone.hidden = false;
+    zone.dataset.pseudo = pseudo;
     zone.replaceChildren(el('span', {}, `Code ${admin ? 'd’administrateur' : 'd’ambassadeur'} pour ${pseudo} : `), el('strong', {}, r.code),
       el('span', { classe: 'discret' }, ` (valable jusqu’au ${quand(r.expire_le)}). À taper dans l’app : Profil, appui long sur la version, « Activer mes droits ». Si cette ligne n’apparaît pas, fermer et rouvrir Wassè.`));
     annoncer(`Code créé pour ${pseudo}.`);
@@ -1203,7 +1218,7 @@ async function chargerJournal() {
   corps.replaceChildren();
   if (!d.lignes.length) corps.append(vide(5, 'Le journal est vide.'));
   for (const l of d.lignes) {
-    const detail = l.details?.phrase_id ? `Phrase ${l.details.phrase_id}` : (l.details?.pseudo || '–');
+    const detail = l.details?.phrase_id ? `Phrase ${l.details.phrase_id}` : (l.details?.pseudo || (!l.voix_id && l.cible) || '–');
     corps.append(cellules(`${NOMS_ACTIONS[l.action] || l.action}${l.annulee ? ' (annulée)' : ''}`, quand(l.quand), l.acteur || '–',
       detail, l.annulable && !l.annulee ? actions(el('button', { type: 'button', classe: 'petit secondaire', onclick: () => void annulerLigne(l.id) }, 'Annuler'))
         : el('td', { 'data-label': '' })));
