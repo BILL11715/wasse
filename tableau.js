@@ -704,7 +704,7 @@ async function chargerGerer(forcer) {
     ['voix', 'Voix à écouter', 'Valider ou refuser les voix prêtées', voixEnAttente(d), true],
     ['cadeaux', 'Cadeaux', 'Demandes et budget du mois', cadeauxEnAttente(d), true],
     ['interpretes', 'Interprètes', 'Demandes, validation des interprètes', interpretesEnAttente(d), true],
-    ['ambassadeurs', 'Ambassadeurs', 'Nommer, mettre en pause, retirer', d.voix?.ambassadeurs_actifs, false],
+    ['ambassadeurs', 'Équipe', 'Administrateurs et ambassadeurs : nommer, mettre en pause, retirer', d.voix?.ambassadeurs_actifs, false],
     ['messages', 'Messages', 'Envoyer une notification', null, false],
     ['actualites', 'Actualités', 'La cloche de l’Accueil', null, false],
     ['mises-a-jour', 'Mises à jour', 'Version conseillée ou imposée', null, false],
@@ -893,11 +893,11 @@ function montrerComptes() {
   const filtre = $('filtre-comptes').value.trim() || $('filtre-connexion').value;
   if (!morceau.length) corps.append(vide(VUE_COMPTES.length + 1, filtre ? 'Aucun compte ne correspond.' : 'Aucun compte pour l’instant.'));
   for (const c of morceau) {
-    const bouton = c.role ? null : el('button', { type: 'button', classe: 'petit secondaire', 'aria-label': `Nommer ${c.pseudo} ambassadeur`, onclick: () => {
+    const bouton = c.role ? null : el('button', { type: 'button', classe: 'petit secondaire', 'aria-label': `Donner un rôle à ${c.pseudo}`, onclick: () => {
       location.hash = '#ambassadeurs';
       $('pseudo-ambassadeur').value = c.pseudo;
       $('pseudo-ambassadeur').focus();
-    }, title: 'Nommer ambassadeur' }, 'Nommer');
+    }, title: 'Nommer ambassadeur ou administrateur' }, 'Nommer');
     const supprimer = el('button', { type: 'button', classe: 'petit danger', 'aria-label': `Supprimer le compte ${c.pseudo}`,
       title: 'Supprimer ce compte', onclick: () => demanderSuppression(c) }, 'Supprimer');
     corps.append(el('tr', {}, ...VUE_COMPTES.map((col) => {
@@ -1042,7 +1042,7 @@ async function chargerVoix() {
   }
 }
 
-// --- Ambassadeurs -------------------------------------------------------------------------------------------
+// --- Équipe : administrateurs et ambassadeurs -------------------------------------------------------------------------------------------
 
 async function agirPersonne(pseudo, action, libelle) {
   if (!confirm(`${libelle} pour ${pseudo} ?`)) return;
@@ -1062,13 +1062,15 @@ async function chargerAmbassadeurs() {
   corps.replaceChildren();
   if (!d.personnes.length) corps.append(vide(8, 'Personne n’a encore de rôle.'));
   for (const p of d.personnes) {
-    const boutons = p.role === 'admin' ? el('td', { classe: 'plein', 'data-label': '' }, el('span', { classe: 'discret' }, 'Se gère sur le PC')) : actions(
+    // Le compte principal (le porteur) ne se gère pas d'ici ; un serveur plus ancien ne dit pas « principal ».
+    const estAdmin = p.role === 'admin';
+    const boutons = estAdmin && p.principal !== false ? el('td', { classe: 'plein', 'data-label': '' }, el('span', { classe: 'discret' }, 'Compte principal')) : actions(
       p.en_pause
         ? el('button', { type: 'button', classe: 'petit', onclick: () => void agirPersonne(p.pseudo, 'reprise', 'Reprise') }, 'Reprendre')
         : el('button', { type: 'button', classe: 'petit secondaire', onclick: () => void agirPersonne(p.pseudo, 'pause', 'Mise en pause') }, 'Pause'),
-      el('button', { type: 'button', classe: 'petit secondaire', onclick: () => void agirPersonne(p.pseudo, p.niveau === 2 ? 'niveau-1' : 'niveau-2', p.niveau === 2 ? 'Passage au niveau 1' : 'Passage au niveau 2') }, p.niveau === 2 ? 'Niveau 1' : 'Niveau 2'),
+      estAdmin ? null : el('button', { type: 'button', classe: 'petit secondaire', onclick: () => void agirPersonne(p.pseudo, p.niveau === 2 ? 'niveau-1' : 'niveau-2', p.niveau === 2 ? 'Passage au niveau 1' : 'Passage au niveau 2') }, p.niveau === 2 ? 'Niveau 1' : 'Niveau 2'),
       el('button', { type: 'button', classe: 'petit danger', onclick: () => void agirPersonne(p.pseudo, 'retirer', 'Retrait du rôle') }, 'Retirer'));
-    corps.append(cellules(p.pseudo, p.commune || '–', `${NOMS_ROLES[p.role] || p.role}${p.niveau ? ` (niv. ${p.niveau})` : ''}`,
+    corps.append(cellules(p.pseudo, p.commune || '–', `${NOMS_ROLES[p.role] || p.role}${p.niveau && !estAdmin ? ` (niv. ${p.niveau})` : ''}`,
       p.en_pause ? 'En pause' : 'Actif', nb(nombre(p.avis_donnes)),
       nb(p.taux_accord === null || p.taux_accord === undefined ? '–' : `${Math.round(p.taux_accord * 100)} %`),
       quand(p.derniere_activite), boutons));
@@ -1078,12 +1080,16 @@ async function chargerAmbassadeurs() {
 async function nommerAmbassadeur(e) {
   e.preventDefault();
   const pseudo = $('pseudo-ambassadeur').value.trim();
-  const niveau = Number($('niveau-ambassadeur').value);
+  const choix = $('niveau-ambassadeur').value;
+  const admin = choix === 'admin';
+  if (admin && !confirm(`Nommer ${pseudo} administrateur ?\n\nCette personne pourra tout faire dans l’Espace admin de l’app : valider les voix, traiter les cadeaux, voir les chiffres et le journal, nommer des ambassadeurs. Elle ne pourra ni nommer un autre administrateur, ni toucher à votre compte.\n\nTant qu’elle est administrateur, elle ne peut pas demander de cadeau et ne compte pas dans les classements.`)) return;
   try {
-    const r = await appel('/admin/ambassadeurs/inviter', { methode: 'POST', corps: { pseudo, niveau } });
+    const r = admin
+      ? await appel('/admin/administrateurs/inviter', { methode: 'POST', corps: { pseudo } })
+      : await appel('/admin/ambassadeurs/inviter', { methode: 'POST', corps: { pseudo, niveau: Number(choix) } });
     const zone = $('code-ambassadeur');
     zone.hidden = false;
-    zone.replaceChildren(el('span', {}, `Code pour ${pseudo} : `), el('strong', {}, r.code),
+    zone.replaceChildren(el('span', {}, `Code ${admin ? 'd’administrateur' : 'd’ambassadeur'} pour ${pseudo} : `), el('strong', {}, r.code),
       el('span', { classe: 'discret' }, ` (valable jusqu’au ${quand(r.expire_le)}). À taper dans l’app : Profil, appui long sur la version, « Activer mes droits ».`));
     annoncer(`Code créé pour ${pseudo}.`);
     await chargerAmbassadeurs();

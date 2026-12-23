@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap">
 <link rel="stylesheet" href="../tableau.css?v=12">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
-<script src="../tableau.js?v=17" defer></script>
+<script src="../tableau.js?v=18" defer></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -59,7 +59,7 @@
       <a href="#voix" data-page="voix">Voix à écouter</a>
       <a href="#cadeaux" data-page="cadeaux">Cadeaux</a>
       <a href="#interpretes" data-page="interpretes">Interprètes</a>
-      <a href="#ambassadeurs" data-page="ambassadeurs">Ambassadeurs</a>
+      <a href="#ambassadeurs" data-page="ambassadeurs">Équipe</a>
       <a href="#messages" data-page="messages">Messages</a>
       <a href="#actualites" data-page="actualites">Actualités</a>
       <a href="#mises-a-jour" data-page="mises-a-jour">Mises à jour</a>
@@ -271,18 +271,19 @@
       <div id="liste-cadeaux" class="liste-cartes"></div>
     </section>
 
-    <!-- Ambassadeurs -->
+    <!-- Équipe : administrateurs et ambassadeurs -->
     <section class="page" data-page="ambassadeurs" hidden>
       <a class="retour" href="#gerer">‹ Gérer</a>
-      <h1>Ambassadeurs</h1>
+      <h1>Équipe</h1>
       <div class="carte">
-        <h2>Nommer un ambassadeur</h2>
-        <p class="aide">Il faut un compte Wassè. Le code se tape dans Profil, appui long sur la version.</p>
+        <h2>Nommer un ambassadeur ou un administrateur</h2>
+        <p class="aide">Il faut un compte Wassè. La personne tape le code dans l’app : Profil, appui long sur la version. Seul ce tableau peut nommer ou retirer un administrateur.</p>
         <form id="formulaire-ambassadeur" class="ligne-form">
           <input id="pseudo-ambassadeur" placeholder="Pseudo exact" required maxlength="60" class="large">
-          <select id="niveau-ambassadeur" aria-label="Niveau">
-            <option value="1">Niveau 1 (écoute)</option>
-            <option value="2">Niveau 2 (écoute et tranche)</option>
+          <select id="niveau-ambassadeur" aria-label="Rôle">
+            <option value="1">Ambassadeur niveau 1 (écoute)</option>
+            <option value="2">Ambassadeur niveau 2 (écoute et tranche)</option>
+            <option value="admin">Administrateur (tous les droits)</option>
           </select>
           <button type="submit">Créer le code</button>
         </form>
