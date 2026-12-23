@@ -1058,6 +1058,7 @@ async function agirPersonne(pseudo, action, libelle) {
 
 async function chargerAmbassadeurs() {
   const d = await appel('/admin/personnes');
+  montrerInvitations(d.invitations || []);
   const corps = $('personnes');
   corps.replaceChildren();
   if (!d.personnes.length) corps.append(vide(8, 'Personne n’a encore de rôle.'));
@@ -1077,12 +1078,34 @@ async function chargerAmbassadeurs() {
   }
 }
 
+async function annulerInvitation(pseudo) {
+  if (!confirm(`Annuler le code envoyé à ${pseudo} ?`)) return;
+  try {
+    await appel(`/admin/invitations/${encodeURIComponent(pseudo)}/annuler`, { methode: 'POST' });
+    annoncer(`Le code de ${pseudo} ne vaut plus rien.`);
+    $('code-ambassadeur').hidden = true;
+    await chargerAmbassadeurs();
+  } catch (e) {
+    annoncer(`Impossible : ${e.message}`, 'ko');
+  }
+}
+
+// Les codes envoyés et pas encore tapés : on peut changer d'avis avant.
+function montrerInvitations(liste) {
+  const boite = $('invitations-equipe');
+  boite.hidden = !liste.length;
+  boite.replaceChildren(...(liste.length ? [el('h2', {}, `Codes en attente (${liste.length})`),
+    ...liste.map((i) => el('p', { classe: 'ligne-form' },
+      el('span', {}, el('b', {}, i.pseudo), ` : ${NOMS_ROLES[i.role] || i.role}${i.role === 'ambassadeur' ? ` (niv. ${i.niveau})` : ''}, jusqu’au ${quand(i.expire_le)}${i.par ? `, créé par ${i.par}` : ''} `),
+      el('button', { type: 'button', classe: 'petit danger', 'aria-label': `Annuler le code de ${i.pseudo}`, onclick: () => void annulerInvitation(i.pseudo) }, 'Annuler le code')))] : []));
+}
+
 async function nommerAmbassadeur(e) {
   e.preventDefault();
   const pseudo = $('pseudo-ambassadeur').value.trim();
   const choix = $('niveau-ambassadeur').value;
   const admin = choix === 'admin';
-  if (admin && !confirm(`Nommer ${pseudo} administrateur ?\n\nCette personne pourra tout faire dans l’Espace admin de l’app : valider les voix, traiter les cadeaux, voir les chiffres et le journal, nommer des ambassadeurs. Elle ne pourra ni nommer un autre administrateur, ni toucher à votre compte.\n\nTant qu’elle est administrateur, elle ne peut pas demander de cadeau et ne compte pas dans les classements.`)) return;
+  if (admin && !confirm(`Nommer ${pseudo} administrateur ?\n\nCette personne pourra tout faire dans l’Espace admin de l’app : valider les voix, traiter les cadeaux, voir les chiffres et le journal, nommer des ambassadeurs. Elle ne pourra ni nommer un autre administrateur, ni toucher à votre compte, ni changer le budget des cadeaux, ni ouvrir ce tableau de bord.\n\nTant qu’elle est administrateur, elle ne peut pas demander de cadeau et ne compte pas dans les classements.`)) return;
   try {
     const r = admin
       ? await appel('/admin/administrateurs/inviter', { methode: 'POST', corps: { pseudo } })
@@ -1090,7 +1113,7 @@ async function nommerAmbassadeur(e) {
     const zone = $('code-ambassadeur');
     zone.hidden = false;
     zone.replaceChildren(el('span', {}, `Code ${admin ? 'd’administrateur' : 'd’ambassadeur'} pour ${pseudo} : `), el('strong', {}, r.code),
-      el('span', { classe: 'discret' }, ` (valable jusqu’au ${quand(r.expire_le)}). À taper dans l’app : Profil, appui long sur la version, « Activer mes droits ».`));
+      el('span', { classe: 'discret' }, ` (valable jusqu’au ${quand(r.expire_le)}). À taper dans l’app : Profil, appui long sur la version, « Activer mes droits ». Si cette ligne n’apparaît pas, fermer et rouvrir Wassè.`));
     annoncer(`Code créé pour ${pseudo}.`);
     await chargerAmbassadeurs();
   } catch (err) {
